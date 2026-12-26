@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { formatMetricValue, getMetricDisplayName } from '../../data/loadAwardsForPresentation'
 import { getHeroImageSrc } from '../../utils/heroImage'
 import { Emote } from '../Emote'
@@ -67,6 +67,7 @@ function groupMatchRows(rows) {
 function GroupedMatchCard({ group, position, isRevealed, revealDelay }) {
   const [imageErrors, setImageErrors] = useState(new Set())
   const [imagesLoaded, setImagesLoaded] = useState(new Set())
+  const [isStatsModalOpen, setIsStatsModalOpen] = useState(false)
   
   const handleImageError = (heroName) => {
     setImageErrors(prev => new Set(prev).add(heroName))
@@ -131,7 +132,7 @@ function GroupedMatchCard({ group, position, isRevealed, revealDelay }) {
       className={`
         ${containerClass}
         transition-all duration-500 ease-out
-        ${isRevealed 
+        ${(isRevealed || isStatsModalOpen) 
           ? 'opacity-100 translate-y-0 scale-100' 
           : 'opacity-0 translate-y-8 scale-95'
         }
@@ -178,6 +179,14 @@ function GroupedMatchCard({ group, position, isRevealed, revealDelay }) {
               )}
             </div>
           )}
+
+          <button
+            onClick={() => setIsStatsModalOpen(true)}
+            className="mt-1 px-3 py-1.5 rounded-lg text-xs sm:text-xs font-medium transition-all duration-200 focus-ring-accent bg-slate-700/80 text-slate-200 hover:bg-slate-600 hover:shadow-sm-custom border border-slate-600/80"
+            title="Ver todos los stats de esta partida"
+          >
+            Ver todos los stats
+          </button>
         </div>
 
         {/* Lista de participantes scrollable */}
@@ -239,6 +248,133 @@ function GroupedMatchCard({ group, position, isRevealed, revealDelay }) {
             <div className="absolute inset-0 animate-shimmer opacity-30" />
           </div>
         )}
+      </div>
+
+      {isStatsModalOpen && (
+        <GroupedMatchStatsModal
+          group={group}
+          winnerDisplay={winnerDisplay}
+          onClose={() => setIsStatsModalOpen(false)}
+        />
+      )}
+    </div>
+  )
+}
+
+function GroupedMatchStatsModal({ group, winnerDisplay, onClose }) {
+  const rows = group?.rows || []
+
+  const allKeys = useMemo(() => {
+    const keys = new Set()
+    for (const row of rows) {
+      if (!row) continue
+      for (const [k, v] of Object.entries(row)) {
+        if (v === '' || v === null || v === undefined) continue
+        keys.add(k)
+      }
+    }
+    // Excluir campos ya visibles (Player/Hero) para no duplicar en cada fila
+    keys.delete('PlayerName')
+    keys.delete('HeroName')
+    return Array.from(keys)
+  }, [rows])
+
+  useEffect(() => {
+    const originalOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      document.body.style.overflow = originalOverflow
+    }
+  }, [onClose])
+
+  return (
+    <div
+      className="fixed inset-0 bg-gradient-to-br from-black/70 via-slate-900/60 to-black/70 backdrop-blur-md z-[80] p-4 flex items-center justify-center"
+      onClick={onClose}
+    >
+      <div
+        className="bg-gradient-to-br from-slate-900/95 via-slate-800/95 to-slate-900/95 backdrop-blur-xl rounded-xl sm:rounded-2xl border border-slate-700/30 shadow-2xl w-full max-w-5xl max-h-[85vh] overflow-hidden flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="p-5 border-b border-slate-700/40 flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="text-white font-bold text-lg sm:text-xl">
+              Todos los stats de la partida
+            </div>
+            <div className="text-slate-400 text-xs mt-1">
+              {formatMetricValue(group.gameTime, 'GameTime')}{winnerDisplay ? ` · ${winnerDisplay}` : ''}
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 focus-ring-accent bg-slate-700/80 text-slate-200 border border-slate-600/80 hover:bg-slate-600 hover:border-slate-500 hover:text-white hover:shadow-sm-custom"
+          >
+            Cerrar
+          </button>
+        </div>
+
+        <div className="p-5 overflow-y-auto space-y-4">
+          <div className="bg-slate-800/30 rounded-lg border border-slate-700/50 p-4">
+            <div className="text-slate-300 text-sm font-medium mb-3">
+              Participantes ({rows.length})
+            </div>
+            <div className="space-y-3">
+              {rows.map((row, idx) => {
+                const playerName = row?.PlayerName || '-'
+                const heroName = row?.HeroName || '-'
+                const heroImageSrc = getHeroImageSrc(heroName)
+
+                return (
+                  <div
+                    key={`${playerName}-${heroName}-${idx}`}
+                    className="bg-slate-800/20 rounded-lg border border-slate-700/40 p-3"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-800 border border-slate-700/40 flex items-center justify-center shrink-0">
+                        {heroImageSrc ? (
+                          <img src={heroImageSrc} alt={heroName} className="w-full h-full object-cover" />
+                        ) : (
+                          <span className="text-lg">⚔️</span>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-white font-semibold text-sm truncate">
+                          {playerName}
+                        </div>
+                        <div className="text-slate-400 text-xs truncate">
+                          {heroName}
+                        </div>
+                      </div>
+                    </div>
+
+                    {allKeys.length > 0 && (
+                      <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {allKeys.map((key) => (
+                          <div
+                            key={key}
+                            className="text-xs flex items-baseline justify-between gap-3"
+                          >
+                            <span className="text-slate-400 truncate">
+                              {getMetricDisplayName(key)}
+                            </span>
+                            <span className="text-white font-medium">
+                              {formatMetricValue(row?.[key], key)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   )

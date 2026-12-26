@@ -1,6 +1,44 @@
 @import "tailwindcss";
 @import "./tcg-cards.css";
 
+/* ============================================
+   TOKENS DEL PRODUCTO — única fuente de verdad
+   Uso: bg-surface, text-ink, border-line, bg-brand…
+   ============================================ */
+@theme {
+  /* Nota: "base" se evita como nombre de color porque choca con la utilidad
+     text-base de Tailwind (tamaño de fuente). */
+  --color-bg: #0b1120;
+  --color-bg-2: #0f1728;
+  --color-surface: #131c2e;
+  --color-surface-2: #0f1728;
+  --color-elevated: #1b2438;
+  --color-line: #1f2a40;
+  --color-line-strong: #2a3550;
+
+  --color-brand: #6366f1;
+  --color-brand-soft: #818cf8;
+  --color-accent: #f59e0b;
+  --color-positive: #10b981;
+  --color-negative: #ef4444;
+  --color-success-bg: rgba(16, 185, 129, 0.12);
+  --color-error-bg: rgba(239, 68, 68, 0.12);
+
+  --color-ink: #f8fafc;
+  --color-ink-2: #c3cfe2;
+  --color-ink-3: #93a2bd;
+  --color-ink-4: #6c7c99;
+
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --radius-ctl: 9px;
+  --radius-card: 14px;
+
+  --shadow-ctl: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 4px 14px -4px rgba(0, 0, 0, 0.5);
+  --shadow-pop: 0 18px 40px -12px rgba(0, 0, 0, 0.65);
+}
+
 /* Custom styles for Geekos HotS Dashboard */
 :root {
   --primary: #6366f1;
@@ -26,11 +64,19 @@
   --bg-card-hover: var(--bg-light);
   
   /* Altura del header/navbar para cálculos de viewport */
-  --app-header-h: 64px; /* Mobile: 64px, Desktop: 80px */
+  --app-header-h: 64px; /* Mobile: 64px, Desktop: 80px, ≥1024px: 84px */
   
   --text-primary: #f8fafc;
   --text-secondary: #94a3b8;
   --border: #334155;
+
+  /* Colores de gráficas (usar siempre en style={{ stroke: 'var(--chart-axis)' }}) */
+  --chart-1: #6366f1;
+  --chart-2: #f59e0b;
+  --chart-3: #10b981;
+  --chart-axis: #7c8ba6;
+  --chart-label: #93a2bd;
+  --chart-grid: #1b2438;
   
   /* Sistema de sombras - combinaciones suaves para profundidad */
   /* Sombras pequeñas: botones, chips, badges */
@@ -62,6 +108,15 @@
     0 0 0 1px rgba(99, 102, 241, 0.2) inset,
     0 -2px 4px -1px rgba(0, 0, 0, 0.5),
     0 0 20px -5px rgba(99, 102, 241, 0.15);
+}
+
+/* La altura real del header, sincronizada con Header.jsx (h-16 / sm:h-20 / lg:h-[84px]) */
+@media (min-width: 640px) {
+  :root { --app-header-h: 80px; }
+}
+
+@media (min-width: 1024px) {
+  :root { --app-header-h: 84px; }
 }
 
 body {
@@ -255,26 +310,26 @@ body::before {
   animation: pulse-glow 2s infinite;
 }
 
-/* Chart tooltips */
+/* Chart tooltips — sin !important: el estilo inline de cada chart manda */
 .recharts-tooltip-wrapper {
   outline: none !important;
 }
 
 .recharts-default-tooltip {
-  background: var(--bg-card) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 8px !important;
-  padding: 12px !important;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
 }
 
 .recharts-tooltip-label {
-  color: var(--text-primary) !important;
-  font-weight: 600 !important;
-  margin-bottom: 4px !important;
+  color: var(--text-primary);
+  font-weight: 600;
+  margin-bottom: 4px;
 }
 
 .recharts-tooltip-item {
-  color: var(--text-secondary) !important;
+  color: var(--text-secondary);
 }
 
 /* Mejoras para gráficas: grid más tenue */
@@ -291,19 +346,154 @@ body::before {
   outline-opacity: 0.4;
 }
 
-/* Scroll snap for Premios page */
-#premios-container {
-  scroll-snap-type: y mandatory;
-  -webkit-overflow-scrolling: touch;
+/* ============================================
+   GRÁFICOS: los atributos SVG no admiten var(),
+   así que el color se aplica por clases CSS.
+   ============================================ */
+.chart-grid line {
+  stroke: var(--chart-grid);
 }
 
-#premios-container section {
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
+.chart-axis path,
+.chart-axis line {
+  stroke: var(--chart-axis);
+}
+
+.chart-tick {
+  fill: var(--chart-label);
+  font-size: 12px;
+}
+
+.chart-line {
+  stroke: var(--chart-1);
+}
+
+.chart-line-dot {
+  fill: var(--chart-1);
+  stroke: var(--chart-2);
+}
+
+.chart-bar {
+  fill: var(--chart-1);
+}
+
+.chart-bar-label {
+  fill: var(--chart-label);
+  font-size: 12px;
+}
+
+.chart-tooltip {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+/* Contenedor de gráfico con el tema del producto:
+   aplica los colores por selectores, porque Recharts no siempre
+   propaga className a la serie (la línea) ni a los textos. */
+.chart-primary .recharts-line-curve {
+  stroke: var(--chart-1);
+  stroke-width: 2.5;
+  fill: none;
+}
+
+.chart-primary .recharts-bar-rectangle path {
+  fill: var(--chart-1);
+}
+
+.chart-primary .recharts-cartesian-grid line {
+  stroke: var(--chart-grid);
+  stroke-dasharray: 3 3;
+}
+
+.chart-primary .recharts-cartesian-axis-line,
+.chart-primary .recharts-cartesian-axis-tick-line {
+  stroke: var(--chart-axis);
+}
+
+.chart-primary .recharts-text {
+  fill: var(--chart-label);
+  font-size: 12px;
+}
+
+.chart-primary .recharts-label-list text {
+  fill: var(--chart-label);
+  font-size: 12px;
 }
 
 /* ============================================
-   GAMER STYLE ANIMATIONS FOR AWARDS PAGE
+   ESCALA TIPOGRÁFICA Y UTILIDADES DE UI
+   Regla del producto: nada por debajo de 12px.
+   ============================================ */
+
+/* Etiqueta / sobretítulo */
+.t-label {
+  font-size: 12px;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink-3);
+  font-weight: 600;
+}
+
+/* Texto secundario */
+.t-meta {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-ink-3);
+}
+
+/* Foco visible y consistente en toda la app */
+.focus-ring:focus-visible,
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--color-brand-soft);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Superficie estándar */
+.surface {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+}
+
+/* Enlace de salto al contenido */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  background: var(--color-brand);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 0 0 8px 0;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  left: 0;
+}
+
+/* Respeto de la preferencia del sistema (también para las animaciones CSS) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================
+   ANIMACIONES (framer-motion respeta prefers-reduced-motion;
+   estas son el respaldo para elementos puramente CSS)
    ============================================ */
 
 /* Card entrance animation */

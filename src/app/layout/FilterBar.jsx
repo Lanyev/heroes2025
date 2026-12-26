@@ -1,21 +1,22 @@
-import { useState } from 'react'
-import { Select } from '../../components/Select'
+import { Select, Toggle } from '../../components/Select'
+import { Icon } from '../../components/Icon'
 
 /**
- * Global filter bar component
+ * Barra de filtros global.
+ * Antes arrancaba compactada (botón "Expandir" y un "+" sin etiqueta en móvil);
+ * ahora los filtros están siempre visibles en una fila con scroll horizontal,
+ * y los filtros activos se resumen en chips debajo.
+ *
  * @param {Object} props
- * @param {Object} props.filters - Current filter state
- * @param {Object} props.filterOptions - Available filter options
- * @param {Object} props.meta - Dataset metadata
- * @param {Function} props.updateFilter - Filter update handler
- * @param {Function} props.resetFilters - Reset filters handler
+ * @param {Object} props.filters
+ * @param {Object} props.filterOptions
+ * @param {Object} props.meta
+ * @param {Function} props.updateFilter
+ * @param {Function} props.resetFilters
  */
 export function FilterBar({ filters, filterOptions, meta, updateFilter, resetFilters }) {
-  const [isCompact, setIsCompact] = useState(true) // Default to compact mode
-  
   if (!filters || !filterOptions) return null
 
-  // Generar lista de años disponibles
   const getAvailableYears = () => {
     if (!meta?.dateMin || !meta?.dateMax) return []
     const minYear = meta.dateMin.getFullYear()
@@ -24,20 +25,18 @@ export function FilterBar({ filters, filterOptions, meta, updateFilter, resetFil
     for (let year = minYear; year <= maxYear; year++) {
       years.push(year)
     }
-    return years.sort((a, b) => b - a) // Ordenar de más reciente a más antiguo
+    return years.sort((a, b) => b - a)
   }
 
   const availableYears = getAvailableYears()
 
-  // Obtener el año seleccionado actualmente
   const getSelectedYear = () => {
     if (!filters.dateMin || !filters.dateMax || !meta?.dateMin || !meta?.dateMax) return null
     const minYear = filters.dateMin.getFullYear()
     const maxYear = filters.dateMax.getFullYear()
-    
-    // Verificar si el rango corresponde a un año completo
-    const minDate = new Date(minYear, 0, 1) // 1 de enero
-    const maxDate = new Date(maxYear, 11, 31, 23, 59, 59, 999) // 31 de diciembre
+
+    const minDate = new Date(minYear, 0, 1)
+    const maxDate = new Date(maxYear, 11, 31, 23, 59, 59, 999)
     if (
       filters.dateMin.getTime() === minDate.getTime() &&
       filters.dateMax.getTime() === maxDate.getTime() &&
@@ -45,39 +44,36 @@ export function FilterBar({ filters, filterOptions, meta, updateFilter, resetFil
     ) {
       return minYear
     }
-    
-    // Verificar si el rango corresponde al rango completo (todos los años)
+
     if (
       filters.dateMin.getTime() === meta.dateMin.getTime() &&
       filters.dateMax.getTime() === meta.dateMax.getTime()
     ) {
-      return 'all' // Indica que todos los años están seleccionados
+      return 'all'
     }
-    
+
     return null
   }
 
   const selectedYear = getSelectedYear()
 
-  // Manejar selección de año
   const handleYearSelect = (year) => {
     if (year === 'all') {
-      // Seleccionar todos los años (rango completo)
       updateFilter('dateMin', meta.dateMin)
       updateFilter('dateMax', meta.dateMax)
     } else {
-      // Seleccionar un año específico
-      const yearStart = new Date(year, 0, 1) // 1 de enero
-      const yearEnd = new Date(year, 11, 31, 23, 59, 59, 999) // 31 de diciembre
+      const yearStart = new Date(year, 0, 1)
+      const yearEnd = new Date(year, 11, 31, 23, 59, 59, 999)
       updateFilter('dateMin', yearStart)
       updateFilter('dateMax', yearEnd)
     }
   }
 
-  // Get active filters count
   const getActiveFilters = () => {
     const active = []
-    if (selectedYear && selectedYear !== 'all') active.push({ type: 'year', value: selectedYear, label: `Año: ${selectedYear}` })
+    if (selectedYear && selectedYear !== 'all') {
+      active.push({ type: 'year', value: selectedYear, label: `Año ${selectedYear}` })
+    }
     if (filters.map !== 'all') active.push({ type: 'map', value: filters.map, label: `Mapa: ${filters.map}` })
     if (filters.role !== 'all') active.push({ type: 'role', value: filters.role, label: `Rol: ${filters.role}` })
     if (filters.player !== 'all') active.push({ type: 'player', value: filters.player, label: `Jugador: ${filters.player}` })
@@ -85,170 +81,113 @@ export function FilterBar({ filters, filterOptions, meta, updateFilter, resetFil
       const winnerLabel = filters.winner === 'wins' ? 'Victorias' : 'Derrotas'
       active.push({ type: 'winner', value: filters.winner, label: `Resultado: ${winnerLabel}` })
     }
-    if (filters.onlyListedPlayers) active.push({ type: 'geekos', value: true, label: 'Geekos' })
+    if (filters.onlyListedPlayers) active.push({ type: 'geekos', value: true, label: 'Solo Geekos' })
     return active
   }
 
   const activeFilters = getActiveFilters()
 
-  // Compact mode - show only active filters
-  if (isCompact) {
-    return (
-      <div className="bg-layer-mid/50 border-b border-slate-700/50 backdrop-blur-sm shadow-sm-custom">
-        <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-8 py-2 sm:py-2.5">
-          <div className="flex items-center justify-between gap-2 sm:gap-3">
-            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap flex-1 min-w-0">
-              {activeFilters.length > 0 ? (
-                activeFilters.map((filter, idx) => (
-                  <div key={idx} className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-0.5 sm:py-1 bg-indigo-600/20 border border-indigo-500/30 rounded text-[10px] sm:text-xs shadow-sm-custom">
-                    <span className="text-indigo-300 font-medium truncate max-w-[120px] sm:max-w-none">
-                      {filter.label}
-                    </span>
-                    <button
-                      onClick={() => {
-                        if (filter.type === 'year') handleYearSelect('all')
-                        else if (filter.type === 'geekos') updateFilter('onlyListedPlayers', false)
-                        else updateFilter(filter.type, 'all')
-                      }}
-                      className="text-indigo-400 hover:text-indigo-200 transition-colors ml-0.5 shrink-0 text-sm sm:text-base"
-                      title="Eliminar filtro"
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))
-              ) : (
-                <span className="text-slate-400 text-[10px] sm:text-xs">Sin filtros activos</span>
-              )}
-            </div>
-            <button
-              onClick={() => setIsCompact(false)}
-              className="px-2 sm:px-3 py-1 sm:py-1.5 text-[10px] sm:text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-700/50 rounded transition-all shadow-sm-custom hover:shadow-md-custom shrink-0 whitespace-nowrap"
-            >
-              <span className="hidden sm:inline">Expandir</span>
-              <span className="sm:hidden">+</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    )
+  const removeFilter = (filter) => {
+    if (filter.type === 'year') handleYearSelect('all')
+    else if (filter.type === 'geekos') updateFilter('onlyListedPlayers', false)
+    else updateFilter(filter.type, 'all')
   }
 
-  // Expanded mode - show all filters
   return (
-    <div className="bg-gradient-to-b from-slate-800/60 to-slate-800/40 border-b border-slate-700/70 shadow-md-custom backdrop-blur-sm">
-      <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-8 py-3 sm:py-4">
-        <div className="flex items-center justify-between mb-2 sm:mb-3">
-          <h3 className="text-xs sm:text-sm font-semibold text-slate-300 uppercase tracking-wide">Filtros</h3>
-          <button
-            onClick={() => setIsCompact(true)}
-            className="px-2 sm:px-3 py-1 sm:py-1.5 text-[10px] sm:text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-700/50 rounded transition-all shadow-sm-custom hover:shadow-md-custom shrink-0"
-          >
-            <span className="hidden sm:inline">Compactar</span>
-            <span className="sm:hidden">−</span>
-          </button>
-        </div>
-        <div className="flex flex-wrap items-end gap-2 sm:gap-3 lg:gap-4">
-          {/* Year Selector */}
-          <div className="flex flex-col gap-1 sm:gap-1.5 w-full sm:w-auto">
-            <label className="text-slate-300 text-[10px] sm:text-xs font-semibold uppercase tracking-wide">
-              Año {selectedYear && selectedYear !== 'all' && `(${selectedYear})`}
-              {selectedYear === 'all' && '(Todos)'}
-            </label>
-            <div className="flex flex-wrap gap-1.5 sm:gap-2">
-              {/* Botón "Todos los años" */}
+    <div className="border-b border-line bg-bg/60 relative z-10">
+      <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-8">
+        <div className="flex items-center gap-3 py-2.5 overflow-x-auto scrollbar-hide lg:flex-wrap lg:overflow-visible">
+          <span className="t-label hidden lg:inline shrink-0">Filtros</span>
+
+          <div className="flex items-center gap-1 shrink-0" role="group" aria-label="Filtrar por año">
+            {['all', ...availableYears].map((year) => (
               <button
-                onClick={() => handleYearSelect('all')}
-                className={`px-2.5 sm:px-4 py-1.5 sm:py-2.5 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 ${
-                  selectedYear === 'all'
-                    ? 'bg-indigo-600 text-white font-semibold shadow-elevated ring-2 ring-indigo-400/50'
-                    : 'bg-slate-700/80 text-slate-200 border border-slate-600/80 hover:bg-slate-600 hover:border-slate-500 hover:text-white shadow-sm-custom hover:shadow-md-custom'
+                key={year}
+                type="button"
+                onClick={() => handleYearSelect(year)}
+                aria-pressed={selectedYear === year}
+                className={`px-3 py-1.5 rounded-[var(--radius-ctl)] text-[13px] font-medium border transition-colors ${
+                  selectedYear === year
+                    ? 'bg-brand text-white border-brand'
+                    : 'bg-surface border-line text-ink-3 hover:text-ink hover:border-line-strong'
                 }`}
               >
-                Todos
+                {year === 'all' ? 'Todos' : year}
               </button>
-              {/* Botones de años individuales */}
-              {availableYears.map((year) => (
-                <button
-                  key={year}
-                  onClick={() => handleYearSelect(year)}
-                  className={`px-2.5 sm:px-4 py-1.5 sm:py-2.5 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 ${
-                    selectedYear === year
-                      ? 'bg-indigo-600 text-white font-semibold shadow-elevated ring-2 ring-indigo-400/50'
-                      : 'bg-slate-700/80 text-slate-200 border border-slate-600/80 hover:bg-slate-600 hover:border-slate-500 hover:text-white shadow-sm-custom hover:shadow-md-custom'
-                  }`}
-                >
-                  {year}
-                </button>
-              ))}
-            </div>
+            ))}
           </div>
 
-          {/* Map Select */}
+          <span className="w-px h-6 bg-line shrink-0" aria-hidden="true" />
+
           <Select
+            inline
             label="Mapa"
             value={filters.map}
             onChange={(v) => updateFilter('map', v)}
             options={filterOptions.maps}
           />
-
-          {/* Role Select */}
           <Select
+            inline
             label="Rol"
             value={filters.role}
             onChange={(v) => updateFilter('role', v)}
             options={filterOptions.roles}
           />
-
-          {/* Player Select */}
           <Select
+            inline
             label="Jugador"
             value={filters.player}
             onChange={(v) => updateFilter('player', v)}
             options={filterOptions.players}
           />
-
-          {/* Winner Filter */}
           <Select
+            inline
             label="Resultado"
             value={filters.winner}
             onChange={(v) => updateFilter('winner', v)}
             options={filterOptions.winner}
           />
 
-          {/* Only Listed Players Toggle */}
-          <div className={`flex items-center gap-2.5 px-4 py-2.5 rounded-lg border transition-all duration-200 ${
-            filters.onlyListedPlayers
-              ? 'bg-indigo-600/20 border-indigo-500/50 ring-2 ring-indigo-400/30 shadow-sm-custom'
-              : 'bg-slate-700/80 border-slate-600/80 hover:bg-slate-600/80 hover:border-slate-500 shadow-sm-custom hover:shadow-md-custom'
-          }`}>
-            <input
-              type="checkbox"
-              id="onlyListedPlayers"
-              checked={filters.onlyListedPlayers || false}
-              onChange={(e) => updateFilter('onlyListedPlayers', e.target.checked)}
-              className="w-4 h-4 text-indigo-600 bg-slate-700 border-slate-500 rounded focus:ring-indigo-500 focus:ring-2 cursor-pointer transition-all"
-            />
-            <label 
-              htmlFor="onlyListedPlayers" 
-              className={`text-sm font-medium cursor-pointer select-none transition-colors ${
-                filters.onlyListedPlayers ? 'text-indigo-200' : 'text-slate-300'
-              }`}
-            >
-              Geekos
-            </label>
-          </div>
+          <Toggle
+            id="only-listed-players"
+            checked={filters.onlyListedPlayers}
+            onChange={(v) => updateFilter('onlyListedPlayers', v)}
+            label="Solo Geekos"
+          />
 
-          {/* Reset Button */}
-          <button
-            onClick={resetFilters}
-            className="px-2.5 sm:px-4 py-1.5 sm:py-2.5 text-xs sm:text-sm font-medium text-slate-300 hover:text-white 
-              hover:bg-slate-700/80 rounded-lg transition-all duration-200 border border-slate-600/80
-              hover:border-slate-500 shadow-sm-custom hover:shadow-md-custom w-full sm:w-auto"
-          >
-            Limpiar
-          </button>
+          {activeFilters.length > 0 && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="ml-auto shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-ctl)] text-[13px] text-ink-3 hover:text-ink transition-colors"
+            >
+              <Icon name="refresh" size={14} />
+              Limpiar todo
+            </button>
+          )}
         </div>
+
+        {activeFilters.length > 0 && (
+          <div className="flex items-center gap-2 flex-wrap pb-2.5 -mt-0.5">
+            <span className="t-label">Filtros activos</span>
+            {activeFilters.map((filter) => (
+              <span
+                key={`${filter.type}-${filter.value}`}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand/15 border border-brand/40 text-[13px] text-ink"
+              >
+                {filter.label}
+                <button
+                  type="button"
+                  onClick={() => removeFilter(filter)}
+                  aria-label={`Quitar filtro ${filter.label}`}
+                  className="text-ink-3 hover:text-ink transition-colors"
+                >
+                  <Icon name="close" size={12} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )

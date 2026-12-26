@@ -35,20 +35,11 @@ export function HeroDetailsDrawer({ hero, rows, onClose }) {
   // Compute funny highlights
   const funnyHighlights = useMemo(() => {
     if (!rows || !name) {
-      console.warn('HeroDetailsDrawer: Missing rows or name', { rows: rows?.length, name })
       return []
     }
     try {
-      const highlights = getHeroFunnyHighlights(rows, name)
-      console.log('HeroDetailsDrawer: Computed highlights', { 
-        heroName: name, 
-        rowsCount: rows.length, 
-        highlightsCount: highlights.length,
-        firstHighlight: highlights[0]?.title 
-      })
-      return highlights
+      return getHeroFunnyHighlights(rows, name)
     } catch (error) {
-      console.error('Error computing funny highlights:', error)
       return []
     }
   }, [rows, name])
@@ -98,7 +89,7 @@ export function HeroDetailsDrawer({ hero, rows, onClose }) {
               {/* Inline Badges - Quick Stats */}
               <div className="flex items-center gap-3 shrink-0">
                 <div className={`${kpis.winRate >= 0.5 ? 'bg-emerald-500/20 border-emerald-500/30' : 'bg-red-500/20 border-red-500/30'} border rounded-lg px-4 py-2`}>
-                  <div className={`${kpis.winRate >= 0.5 ? 'text-emerald-400' : 'text-red-400'} text-xs font-medium mb-0.5`}>Win Rate</div>
+                  <div className={`${kpis.winRate >= 0.5 ? 'text-emerald-400' : 'text-red-400'} text-xs font-medium mb-0.5`}>Ratio de victorias</div>
                   <div className="text-white text-xl font-bold">{formatPercent(kpis.winRate)}</div>
                 </div>
                 <div className="bg-slate-700/50 border border-slate-600/30 rounded-lg px-4 py-2">
@@ -142,7 +133,7 @@ export function HeroDetailsDrawer({ hero, rows, onClose }) {
                 showExplanation={!kpis.matches || kpis.matches === 0 || isNaN(kpis.winRate) || kpis.winRate == null}
               />
               <KpiCard
-                title="Pick Rate"
+                title="% de picks"
                 value={formatPercent(kpis.pickRate)}
                 icon="📊"
                 explanation="Porcentaje de veces que este héroe fue elegido del total de partidas"
@@ -165,7 +156,7 @@ export function HeroDetailsDrawer({ hero, rows, onClose }) {
                 showExplanation={!kpis.matches || kpis.matches === 0 || isNaN(kpis.dpm) || kpis.dpm == null}
               />
               <KpiCard
-                title="Avg Tiempo Muerto"
+                title="Tiempo muerto medio"
                 value={formatDuration(kpis.avgSpentDeadSeconds)}
                 icon="💀"
                 explanation="Tiempo promedio que el héroe pasó muerto por partida"
@@ -266,7 +257,7 @@ export function HeroDetailsDrawer({ hero, rows, onClose }) {
                     <tr className="bg-slate-700/30">
                       <th className="text-left px-4 py-2 text-slate-300 text-sm">Mapa</th>
                       <th className="text-right px-4 py-2 text-slate-300 text-sm">Partidas</th>
-                      <th className="text-right px-4 py-2 text-slate-300 text-sm">Win Rate</th>
+                      <th className="text-right px-4 py-2 text-slate-300 text-sm">Ratio de victorias</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-700/50">

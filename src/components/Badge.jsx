@@ -1,28 +1,27 @@
 import clsx from 'clsx'
 
 /**
- * Badge component for labels and tags
+ * Badge / etiqueta de estado.
  * @param {Object} props
- * @param {string} props.children - Badge text
- * @param {string} props.variant - Color variant ('default', 'success', 'warning', 'danger', 'info')
- * @param {string} props.size - Size ('sm', 'md')
- * @param {string} props.className - Additional CSS classes
+ * @param {string} props.children
+ * @param {'default'|'success'|'warning'|'danger'|'info'} [props.variant='default']
+ * @param {'sm'|'md'} [props.size='sm']
  */
 export function Badge({ children, variant = 'default', size = 'sm', className }) {
   return (
-    <span className={clsx(
-      'inline-flex items-center font-medium rounded-full shadow-sm-custom',
-      // Sizes
-      size === 'sm' && 'px-2 py-0.5 text-xs',
-      size === 'md' && 'px-3 py-1 text-sm',
-      // Variants
-      variant === 'default' && 'bg-slate-700 text-slate-300',
-      variant === 'success' && 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/20',
-      variant === 'warning' && 'bg-amber-500/20 text-amber-400 border border-amber-500/20',
-      variant === 'danger' && 'bg-red-500/20 text-red-400 border border-red-500/20',
-      variant === 'info' && 'bg-indigo-500/20 text-indigo-400 border border-indigo-500/20',
-      className
-    )}>
+    <span
+      className={clsx(
+        'inline-flex items-center font-medium rounded-full',
+        size === 'sm' && 'px-2 py-0.5 text-xs',
+        size === 'md' && 'px-3 py-1 text-[13px]',
+        variant === 'default' && 'bg-elevated text-ink-3 border border-line',
+        variant === 'success' && 'bg-positive/12 text-positive border border-positive/25',
+        variant === 'warning' && 'bg-accent/12 text-accent border border-accent/25',
+        variant === 'danger' && 'bg-negative/12 text-negative border border-negative/25',
+        variant === 'info' && 'bg-brand/15 text-brand-soft border border-brand/30',
+        className
+      )}
+    >
       {children}
     </span>
   )

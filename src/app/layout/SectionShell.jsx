@@ -1,30 +1,28 @@
 import clsx from 'clsx'
 
 /**
- * Shell wrapper for page sections
+ * Envoltorio de sección de página.
  * @param {Object} props
- * @param {string} props.title - Section title
- * @param {string} props.description - Optional description
- * @param {React.ReactNode} props.children - Section content
- * @param {string} props.className - Additional CSS classes
+ * @param {string} props.title
+ * @param {string} props.description
+ * @param {React.ReactNode} props.children
  */
 export function SectionShell({ title, description, children, className, isPrimary, isSecondary }) {
   return (
-    <section className={clsx('py-4 sm:py-6 relative z-10', className)}>
+    <section className={clsx('relative', className)}>
       {(title || description) && (
-        <div className={clsx('mb-4 sm:mb-6', isPrimary && 'mb-6 sm:mb-8')}>
+        <div className={clsx('mb-3 sm:mb-4', isPrimary && 'mb-4 sm:mb-5')}>
           {title && (
-            <h2 className={clsx(
-              'font-bold text-white',
-              // Jerarquía: título primario más grande y destacado
-              isPrimary ? 'text-xl sm:text-2xl lg:text-3xl' : 'text-lg sm:text-xl'
-            )}>
+            <h2
+              className={clsx(
+                'font-semibold text-ink tracking-tight',
+                isPrimary ? 'text-lg sm:text-xl' : 'text-base sm:text-lg'
+              )}
+            >
               {title}
             </h2>
           )}
-          {description && (
-            <p className="text-slate-400 text-xs sm:text-sm mt-0.5 sm:mt-1">{description}</p>
-          )}
+          {description && <p className="text-[13px] text-ink-3 mt-0.5">{description}</p>}
         </div>
       )}
       {children}

@@ -296,9 +296,6 @@ export function GeekoTCGCard({ card, index = 0, isModal = false, onClick }) {
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       onClick={handleCardClick}
-      tabIndex={0}
-      role="img"
-      aria-label={`Carta TCG de ${playerName} - ${archetype.name} - ${rarity.name}`}
     >
       <div className="tcg-card__inner">
         {/* Card Frame */}

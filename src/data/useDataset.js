@@ -16,7 +16,12 @@ export function useDataset() {
   const [filters, setFilters] = useState(null)
   const [listedPlayers, setListedPlayers] = useState(null)
   const [loadingProgress, setLoadingProgress] = useState(null)
-  
+  const [reloadToken, setReloadToken] = useState(0)
+
+  const reload = useCallback(() => {
+    setReloadToken((token) => token + 1)
+  }, [])
+
   // Load and normalize data on mount
   useEffect(() => {
     let cancelled = false
@@ -76,7 +81,7 @@ export function useDataset() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [reloadToken])
   
   // Update a single filter
   const updateFilter = useCallback((key, value) => {
@@ -113,6 +118,7 @@ export function useDataset() {
     updateFilter,
     resetFilters,
     listedPlayers,
-    loadingProgress
+    loadingProgress,
+    reload
   }
 }

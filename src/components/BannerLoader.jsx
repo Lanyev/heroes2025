@@ -31,12 +31,7 @@ export function BannerLoader({ onComplete }) {
     // El tiempo total del loader debe ser exactamente 2.5 segundos (1.5s GIF + 1s fade out)
     const gifDuration = 1500 // 1.5 segundos para el GIF
 
-    console.log('BannerLoader: Iniciando timer de', gifDuration, 'ms (tiempo total del loader: 2.5 segundos)')
-    const startTime = Date.now()
-
     timeoutRef.current = setTimeout(() => {
-      const elapsed = Date.now() - startTime
-      console.log('BannerLoader: GIF completado después de', elapsed, 'ms, iniciando fade out de 1s')
       handleComplete()
     }, gifDuration)
 

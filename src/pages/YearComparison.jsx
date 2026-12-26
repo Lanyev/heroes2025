@@ -1,26 +1,36 @@
 import { useMemo, useState, useCallback, useEffect } from 'react'
+import clsx from 'clsx'
 import { EmptyState } from '../components/EmptyState'
 import { SectionShell } from '../app/layout/SectionShell'
-import { Badge } from '../components/Badge'
+import { SectionHeader } from '../components/SectionHeader'
+import { Icon } from '../components/Icon'
+import { Stat } from '../components/Stat'
 import { Select } from '../components/Select'
-import { YearSelector } from '../components/YearSelector'
+import { SortableTable } from '../components/SortableTable'
+import { Dialog } from '../components/Dialog'
 import { PlayerAvatarWithName } from '../components/PlayerAvatar'
 import { getAvailableYears, filterRowsByYear, getYearColor } from '../data/yearComparison'
 import { formatNumber, formatPercent, formatDuration, formatCompact, formatDecimal } from '../utils/format'
 
-const DEBUG = false
+/** Máximo de años comparables a la vez. */
+const MAX_YEARS = 5
+/** Mínimo de años para que la comparación tenga sentido. */
+const MIN_YEARS = 2
 
 /**
- * Calculate confidence badge based on number of matches
+ * Calcula el nivel de fiabilidad de una muestra según el número de partidas.
+ * @param {number} matches
+ * @returns {{label: string, tone: string}}
  */
 function getConfidenceBadge(matches) {
-  if (matches >= 30) return { label: 'Alta', variant: 'success' }
-  if (matches >= 15) return { label: 'Media', variant: 'warning' }
-  return { label: 'Baja', variant: 'danger' }
+  if (matches >= 30) return { label: 'Muestra alta', tone: 'positive' }
+  if (matches >= 15) return { label: 'Muestra media', tone: 'neutral' }
+  return { label: 'Muestra baja', tone: 'negative' }
 }
 
 /**
- * Calculate overview metrics for a player in a specific year
+ * Calcula las métricas de resumen de un jugador en un año concreto.
+ * @param {Array} rows
  */
 function calculatePlayerYearOverview(rows) {
   if (!rows || rows.length === 0) {
@@ -96,9 +106,13 @@ function calculatePlayerYearOverview(rows) {
 }
 
 /**
- * Find record (max) for a metric with full context
+ * Busca el récord (máximo) de una métrica con su contexto de partida.
+ * @param {Array} rows
+ * @param {string} metricKey
+ * @param {string} metricLabel
+ * @param {'number'|'compact'|'time'} metricFormat
  */
-function findRecord(rows, metricKey, metricLabel) {
+function findRecord(rows, metricKey, metricLabel, metricFormat) {
   if (!rows || rows.length === 0) return null
 
   let maxValue = -Infinity
@@ -121,42 +135,46 @@ function findRecord(rows, metricKey, metricLabel) {
     value: maxValue,
     perMinute,
     label: metricLabel,
+    format: metricFormat,
+    match: recordRow,
     context: {
-      heroName: recordRow.heroName || 'N/A',
-      map: recordRow.map || 'N/A',
-      gameMode: recordRow.gameMode || 'N/A',
+      heroName: recordRow.heroName || 'N/D',
+      map: recordRow.map || 'N/D',
+      gameMode: recordRow.gameMode || 'N/D',
       gameTime: recordRow.gameTimeSeconds || 0,
-      date: recordRow.dateISO || recordRow.dateObj?.toISOString()?.split('T')[0] || 'N/A',
-      winner: recordRow.winner !== undefined ? (recordRow.winner ? 'Win' : 'Loss') : 'N/A',
-      team: recordRow.team || 'N/A'
+      date: recordRow.dateISO || recordRow.dateObj?.toISOString()?.split('T')[0] || 'N/D',
+      winner: recordRow.winner !== undefined ? (recordRow.winner ? 'Victoria' : 'Derrota') : 'N/D',
+      team: recordRow.team || 'N/D'
     }
   }
 }
 
+/** Métricas con récord, en español. */
+const RECORD_METRICS = [
+  { key: 'heroKills', label: 'Bajas', format: 'number' },
+  { key: 'assists', label: 'Asistencias', format: 'number' },
+  { key: 'takedowns', label: 'Eliminaciones', format: 'number' },
+  { key: 'heroDamage', label: 'Daño a héroes', format: 'compact' },
+  { key: 'siegeDamage', label: 'Daño a estructuras', format: 'compact' },
+  { key: 'damageTaken', label: 'Daño recibido', format: 'compact' },
+  { key: 'healingShielding', label: 'Curación y protección', format: 'compact' },
+  { key: 'selfHealing', label: 'Autocuración', format: 'compact' },
+  { key: 'experience', label: 'Experiencia', format: 'compact' },
+  { key: 'onFire', label: 'Tiempo en llamas', format: 'time' },
+  { key: 'mercCampCaptures', label: 'Capturas de campamento', format: 'number' },
+  { key: 'regenGlobes', label: 'Globos de regeneración', format: 'number' }
+]
+
 /**
- * Calculate all records for a player in a year
+ * Calcula todos los récords de un jugador en un año.
+ * @param {Array} rows
  */
 function calculatePlayerYearRecords(rows) {
   if (!rows || rows.length === 0) return []
 
-  const recordMetrics = [
-    { key: 'heroKills', label: 'Kills' },
-    { key: 'assists', label: 'Assists' },
-    { key: 'takedowns', label: 'Takedowns' },
-    { key: 'heroDamage', label: 'Hero Damage' },
-    { key: 'siegeDamage', label: 'Siege Damage' },
-    { key: 'damageTaken', label: 'Damage Taken' },
-    { key: 'healingShielding', label: 'Healing/Shielding' },
-    { key: 'selfHealing', label: 'Self Healing' },
-    { key: 'experience', label: 'Experience' },
-    { key: 'onFire', label: 'Time On Fire' },
-    { key: 'mercCampCaptures', label: 'Merc Camp Captures' },
-    { key: 'regenGlobes', label: 'Regen Globes' }
-  ]
-
   const records = []
-  for (const metric of recordMetrics) {
-    const record = findRecord(rows, metric.key, metric.label)
+  for (const metric of RECORD_METRICS) {
+    const record = findRecord(rows, metric.key, metric.label, metric.format)
     if (record && record.value > 0) {
       records.push(record)
     }
@@ -166,7 +184,9 @@ function calculatePlayerYearRecords(rows) {
 }
 
 /**
- * Calculate percentile from sorted array
+ * Percentil de un array ya ordenado.
+ * @param {Array} sortedArray
+ * @param {number} p
  */
 function percentile(sortedArray, p) {
   if (!sortedArray || sortedArray.length === 0) return 0
@@ -175,38 +195,40 @@ function percentile(sortedArray, p) {
 }
 
 /**
- * Calculate median
+ * Mediana de un array ya ordenado.
+ * @param {Array} sortedArray
  */
 function median(sortedArray) {
   return percentile(sortedArray, 50)
 }
 
 /**
- * Calculate interquartile range (IQR)
+ * Rango intercuartílico (IQR) de un array ya ordenado.
+ * @param {Array} sortedArray
  */
 function iqr(sortedArray) {
-  const q1 = percentile(sortedArray, 25)
-  const q3 = percentile(sortedArray, 75)
-  return q3 - q1
+  return percentile(sortedArray, 75) - percentile(sortedArray, 25)
 }
 
+/** Métricas de constancia, en español. */
+const CONSISTENCY_METRICS = [
+  { key: 'heroDamage', label: 'Daño a héroes' },
+  { key: 'takedowns', label: 'Eliminaciones' },
+  { key: 'deaths', label: 'Muertes' },
+  { key: 'healingShielding', label: 'Curación y protección' },
+  { key: 'siegeDamage', label: 'Daño a estructuras' }
+]
+
 /**
- * Calculate consistency metrics for a player in a year
+ * Calcula las métricas de constancia de un jugador en un año.
+ * @param {Array} rows
  */
 function calculatePlayerYearConsistency(rows) {
   if (!rows || rows.length === 0) return {}
 
-  const metrics = [
-    { key: 'heroDamage', label: 'Hero Damage' },
-    { key: 'takedowns', label: 'Takedowns' },
-    { key: 'deaths', label: 'Deaths' },
-    { key: 'healingShielding', label: 'Healing/Shielding' },
-    { key: 'siegeDamage', label: 'Siege Damage' }
-  ]
-
   const consistency = {}
 
-  for (const metric of metrics) {
+  for (const metric of CONSISTENCY_METRICS) {
     const values = rows
       .map(r => r[metric.key])
       .filter(v => v != null && !isNaN(v))
@@ -223,15 +245,11 @@ function calculatePlayerYearConsistency(rows) {
       continue
     }
 
-    const med = median(values)
-    const p90 = percentile(values, 90)
-    const iqrValue = iqr(values)
-
     consistency[metric.key] = {
       label: metric.label,
-      median: med,
-      p90,
-      iqr: iqrValue,
+      median: median(values),
+      p90: percentile(values, 90),
+      iqr: iqr(values),
       hasData: true
     }
   }
@@ -240,10 +258,42 @@ function calculatePlayerYearConsistency(rows) {
 }
 
 /**
- * Year Comparison page - Compare a single Geeko across multiple seasons
+ * Ordena los años de forma ascendente para identificar con claridad
+ * cuál es el más antiguo y cuál el más reciente.
+ * @param {Array<number>} years
+ */
+function sortYearsAscending(years) {
+  return [...years].sort((a, b) => a - b)
+}
+
+/**
+ * Calcula la diferencia entre el año más reciente y el más antiguo.
+ * Δ = valor del año más reciente − valor del año más antiguo.
+ * @param {Object} byYear - Objeto { [año]: valor }
+ * @param {Array<number>} years
+ * @returns {number}
+ */
+function computeDelta(byYear, years) {
+  const ordered = sortYearsAscending(years)
+  if (ordered.length < 2) return 0
+  const oldest = ordered[0]
+  const newest = ordered[ordered.length - 1]
+  return (byYear[newest] || 0) - (byYear[oldest] || 0)
+}
+
+/**
+ * Puntos de color por año: sólo decoración, el año siempre se muestra como texto.
+ * @param {number} year
+ */
+function yearDotStyle(year) {
+  return { backgroundColor: getYearColor(year) }
+}
+
+/**
+ * Página de comparación de años: un mismo jugador entre temporadas.
  */
 export function YearComparison({ allRows, meta, listedPlayers }) {
-  // Filter rows to only include Geekos players
+  // Filtrar las filas para quedarse sólo con los jugadores Geekos
   const geekosRows = useMemo(() => {
     if (!allRows || allRows.length === 0 || !listedPlayers || listedPlayers.size === 0) {
       return []
@@ -251,24 +301,25 @@ export function YearComparison({ allRows, meta, listedPlayers }) {
     return allRows.filter(row => row.playerName && listedPlayers.has(row.playerName))
   }, [allRows, listedPlayers])
 
-  // Get available years
+  // Años disponibles en el dataset
   const availableYears = useMemo(() => {
     if (!allRows || allRows.length === 0) return []
     return getAvailableYears(allRows)
   }, [allRows])
 
-  // Get list of Geeko players
+  // Lista de jugadores Geekos
   const geekoPlayers = useMemo(() => {
     if (!listedPlayers || listedPlayers.size === 0) return []
     return Array.from(listedPlayers).sort()
   }, [listedPlayers])
 
-  // State
+  // Estado
   const [selectedPlayer, setSelectedPlayer] = useState('')
   const [selectedYears, setSelectedYears] = useState([])
   const [activeTab, setActiveTab] = useState('overview')
+  const [selectedMatchRecord, setSelectedMatchRecord] = useState(null)
 
-  // Initialize with first player and two most recent years
+  // Inicializar con el primer jugador y los dos años más recientes
   useEffect(() => {
     if (geekoPlayers.length > 0 && !selectedPlayer) {
       setSelectedPlayer(geekoPlayers[0])
@@ -280,7 +331,7 @@ export function YearComparison({ allRows, meta, listedPlayers }) {
     }
   }, [geekoPlayers, availableYears, selectedPlayer, selectedYears.length])
 
-  // Get rows for selected player in each selected year
+  // Filas del jugador seleccionado en cada año seleccionado
   const playerYearRows = useMemo(() => {
     if (!selectedPlayer || selectedYears.length === 0) return {}
     const playerRows = geekosRows.filter(r => r.playerName === selectedPlayer)
@@ -291,7 +342,7 @@ export function YearComparison({ allRows, meta, listedPlayers }) {
     return result
   }, [geekosRows, selectedPlayer, selectedYears])
 
-  // Calculate metrics for each year
+  // Métricas de resumen por año
   const overviewByYear = useMemo(() => {
     const result = {}
     for (const year of selectedYears) {
@@ -300,6 +351,7 @@ export function YearComparison({ allRows, meta, listedPlayers }) {
     return result
   }, [playerYearRows, selectedYears])
 
+  // Récords por año
   const recordsByYear = useMemo(() => {
     const result = {}
     for (const year of selectedYears) {
@@ -308,6 +360,7 @@ export function YearComparison({ allRows, meta, listedPlayers }) {
     return result
   }, [playerYearRows, selectedYears])
 
+  // Métricas de constancia por año
   const consistencyByYear = useMemo(() => {
     const result = {}
     for (const year of selectedYears) {
@@ -316,121 +369,192 @@ export function YearComparison({ allRows, meta, listedPlayers }) {
     return result
   }, [playerYearRows, selectedYears])
 
-  // Early returns
+  // Años ordenados: el más reciente primero (como los presenta el selector)
+  const orderedYears = useMemo(
+    () => sortYearsAscending(selectedYears).reverse(),
+    [selectedYears]
+  )
+
+  // Años extremos para explicar la delta
+  const oldestYear = sortYearsAscending(selectedYears)[0]
+  const newestYear = sortYearsAscending(selectedYears)[selectedYears.length - 1]
+
+  // Estado vacío global
   if (!allRows || allRows.length === 0) {
-    return <EmptyState />
+    return (
+      <EmptyState
+        title="Sin datos para comparar"
+        description="No hay partidas cargadas. Carga un dataset para comparar temporadas."
+        icon="search"
+      />
+    )
   }
 
+  // Estado vacío: hay jugadores Geekos pero ninguna partida
   if (geekosRows.length === 0 && listedPlayers && listedPlayers.size > 0) {
     return (
-      <div className="space-y-8 relative z-10">
-        <SectionShell title="Geeko Year vs Year" isPrimary>
-          <div className="text-center py-12 bg-slate-800/30 rounded-xl border border-slate-700/50">
-            <p className="text-slate-300 text-lg font-medium mb-2">
-              No hay datos de jugadores Geekos disponibles
-            </p>
-          </div>
+      <div className="space-y-5 sm:space-y-6">
+        <SectionShell title="Comparar años" isPrimary>
+          <EmptyState
+            title="No hay datos de jugadores Geekos"
+            description="Los jugadores Geekos no tienen partidas registradas en el dataset actual."
+            icon="players"
+          />
         </SectionShell>
       </div>
     )
   }
 
-  const canCompare = selectedPlayer && selectedYears.length >= 2
+  const canCompare = selectedPlayer && selectedYears.length >= MIN_YEARS
   const playerOptions = geekoPlayers.map(name => ({ value: name, label: name }))
+  const currentYear = new Date().getFullYear()
 
   return (
-    <div className="space-y-8 relative z-10">
-      {/* Header */}
-      <SectionShell title="Geeko Year vs Year" isPrimary>
-        <p className="text-slate-400 text-sm mb-6">
-          Compare a single Geeko across multiple seasons
-        </p>
+    <div className="space-y-5 sm:space-y-6">
+      {/* Cabecera y controles */}
+      <SectionShell
+        title="Comparar años"
+        description="Compara un jugador entre temporadas"
+        isPrimary
+      >
+        {/* Aviso: esta página gestiona sus propios años */}
+        <div className="flex items-start gap-2.5 rounded-[var(--radius-ctl)] border border-line bg-elevated/60 px-3.5 py-2.5 mb-4">
+          <span className="mt-0.5 shrink-0 text-brand-soft">
+            <Icon name="info" size={16} />
+          </span>
+          <p className="text-[13px] text-ink-3">
+            Esta página usa su propia selección de años e{' '}
+            <span className="text-ink-2 font-medium">ignora el filtro global de año</span>{' '}
+            de la barra superior. Las estadísticas mostradas usan todos los años disponibles.
+          </p>
+        </div>
 
-        {/* Player Selector */}
-        <div className="mb-6">
+        {/* Selector de jugador */}
+        <div className="mb-4 max-w-sm">
           <Select
             label="Jugador"
             value={selectedPlayer}
             onChange={setSelectedPlayer}
-            options={[{ value: '', label: 'Seleccionar...' }, ...playerOptions]}
+            options={[{ value: '', label: 'Seleccionar…' }, ...playerOptions]}
           />
         </div>
 
-        {/* Year Selector */}
-        <div className="mb-6">
-          <YearSelector
-            availableYears={availableYears}
-            selectedYears={selectedYears}
-            onYearsChange={setSelectedYears}
-          />
-        </div>
+        {/* Selector de años (propio de la página) */}
+        <YearPicker
+          availableYears={availableYears}
+          selectedYears={selectedYears}
+          onYearsChange={setSelectedYears}
+        />
 
-        {/* Sample indicators */}
-        {canCompare && (
-          <div className="flex flex-wrap items-center gap-4 p-4 bg-slate-800/30 rounded-lg border border-slate-700/50">
-            {selectedYears.map(year => {
-              const overview = overviewByYear[year]
-              const confidence = getConfidenceBadge(overview?.matches || 0)
-              return (
-                <div key={year} className="flex items-center gap-2">
-                  <span className="text-slate-400 text-sm">Matches in {year}:</span>
-                  <span className="text-white font-semibold">{overview?.matches || 0}</span>
-                  <Badge variant={confidence.variant} size="sm">{confidence.label}</Badge>
-                </div>
-              )
-            })}
-          </div>
-        )}
-
+        {/* Aviso si falta años para comparar */}
         {!canCompare && selectedYears.length > 0 && (
-          <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-lg">
-            <p className="text-amber-400 text-sm">
-              Selecciona al menos 2 años diferentes para comparar
+          <div className="mt-3 flex items-start gap-2.5 rounded-[var(--radius-ctl)] border border-line bg-negative/10 px-3.5 py-2.5">
+            <span className="mt-0.5 shrink-0 text-negative">
+              <Icon name="info" size={16} />
+            </span>
+            <p className="text-[13px] text-ink-2">
+              Selecciona al menos {MIN_YEARS} años diferentes para comparar.
             </p>
           </div>
         )}
       </SectionShell>
 
       {!canCompare ? (
-        <div className="text-center py-12 bg-slate-800/30 rounded-xl border border-slate-700/50">
-          <p className="text-slate-300 text-lg font-medium mb-2">
-            Selecciona un jugador y al menos 2 años diferentes para comenzar
-          </p>
-        </div>
+        <EmptyState
+          title="Faltan datos para comparar"
+          description="Selecciona un jugador y al menos 2 años diferentes para empezar a comparar temporadas."
+          icon="compare"
+        />
       ) : (
         <>
-          {/* Player Header */}
-          <div className="bg-slate-800/30 rounded-xl border border-slate-700/50 p-6">
-            <div className="flex items-center gap-4">
-              <PlayerAvatarWithName name={selectedPlayer} size="lg" />
-              <div className="flex-1">
-                <div className="text-slate-400 text-sm mb-1">Comparando</div>
-                <div className="text-white text-xl font-bold">
-                  {selectedPlayer} - {selectedYears.join(' vs ')}
-                </div>
+          {/* Cabecera del jugador comparado */}
+          <div className="surface p-4 sm:p-5">
+            <div className="flex items-center gap-3">
+              <PlayerAvatarWithName name={selectedPlayer} size="md" />
+              <div className="min-w-0 flex-1">
+                <p className="t-label">Comparando</p>
+                <p className="text-base sm:text-lg font-bold text-ink truncate">
+                  {selectedPlayer} · {orderedYears.join(' vs ')}
+                </p>
               </div>
+              <span className="hidden sm:inline-flex shrink-0 items-center gap-1.5 rounded-full border border-brand/40 bg-brand/12 px-3 py-1 text-[13px] text-brand-soft">
+                <Icon name="compare" size={14} />
+                {selectedYears.length} de {MAX_YEARS} años
+              </span>
             </div>
           </div>
 
-          {/* Tabs */}
-          <div className="border-b border-slate-700/50">
-            <div className="flex gap-2">
+          {/* Indicadores por año: tamaño de muestra y estado de la temporada */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            {orderedYears.map(year => {
+              const overview = overviewByYear[year]
+              const matches = overview?.matches || 0
+              const isRunning = year === currentYear
+              const tone = matches === 0 ? 'neutral' : isRunning ? 'negative' : 'positive'
+              const hint = matches === 0
+                ? 'Sin partidas registradas'
+                : isRunning
+                  ? 'Temporada en curso'
+                  : 'Año completo'
+
+              return (
+                <Stat
+                  key={year}
+                  variant="tile"
+                  icon="calendar"
+                  label={`Partidas ${year}`}
+                  value={formatNumber(matches)}
+                  hint={hint}
+                  tone={tone}
+                />
+              )
+            })}
+          </div>
+
+          {/* Aviso de fiabilidad de la muestra */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[var(--radius-ctl)] border border-line bg-surface px-3.5 py-2.5">
+            <span className="inline-flex items-center gap-1.5 text-[13px] text-ink-3">
+              <Icon name="info" size={14} />
+              Muestra por año
+            </span>
+            {orderedYears.map(year => {
+              const matches = overviewByYear[year]?.matches || 0
+              const confidence = getConfidenceBadge(matches)
+              return (
+                <span key={year} className="inline-flex items-center gap-1.5 text-[13px] text-ink-2">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={yearDotStyle(year)}
+                    aria-hidden="true"
+                  />
+                  {year}: {confidence.label}
+                </span>
+              )
+            })}
+          </div>
+
+          {/* Pestañas internas */}
+          <div className="border-b border-line">
+            <div role="tablist" aria-label="Vistas de la comparación" className="flex gap-1 overflow-x-auto">
               {[
-                { id: 'overview', label: 'Overview' },
-                { id: 'records', label: 'Records' },
-                { id: 'consistency', label: 'Consistency' }
+                { id: 'overview', label: 'Resumen' },
+                { id: 'records', label: 'Récords' },
+                { id: 'consistency', label: 'Constancia' }
               ].map(tab => (
                 <button
                   key={tab.id}
+                  type="button"
+                  role="tab"
+                  id={`tab-${tab.id}`}
+                  aria-selected={activeTab === tab.id}
+                  aria-controls={`panel-${tab.id}`}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`
-                    px-6 py-3 font-semibold text-sm transition-all duration-200
-                    border-b-2
-                    ${activeTab === tab.id
-                      ? 'text-indigo-400 border-indigo-400'
-                      : 'text-slate-400 border-transparent hover:text-slate-300'
-                    }
-                  `}
+                  className={clsx(
+                    'px-4 py-3 text-[13px] font-semibold transition-colors border-b-2 whitespace-nowrap',
+                    activeTab === tab.id
+                      ? 'text-brand-soft border-brand-soft'
+                      : 'text-ink-3 border-transparent hover:text-ink-2'
+                  )}
                 >
                   {tab.label}
                 </button>
@@ -438,255 +562,395 @@ export function YearComparison({ allRows, meta, listedPlayers }) {
             </div>
           </div>
 
-          {/* Tab Content */}
-          <div className="mt-6">
+          {/* Contenido de las pestañas */}
+          <div className="mt-4">
             {activeTab === 'overview' && (
-              <OverviewTab
-                selectedYears={selectedYears}
-                overviewByYear={overviewByYear}
-              />
+              <div role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" tabIndex={0}>
+                <OverviewTab
+                  selectedYears={orderedYears}
+                  overviewByYear={overviewByYear}
+                  oldestYear={oldestYear}
+                  newestYear={newestYear}
+                />
+              </div>
             )}
 
             {activeTab === 'records' && (
-              <RecordsTab
-                selectedYears={selectedYears}
-                recordsByYear={recordsByYear}
-              />
+              <div role="tabpanel" id="panel-records" aria-labelledby="tab-records" tabIndex={0}>
+                <RecordsTab
+                  selectedYears={orderedYears}
+                  recordsByYear={recordsByYear}
+                  onViewMatchStats={setSelectedMatchRecord}
+                />
+              </div>
             )}
 
             {activeTab === 'consistency' && (
-              <ConsistencyTab
-                selectedYears={selectedYears}
-                consistencyByYear={consistencyByYear}
-              />
+              <div role="tabpanel" id="panel-consistency" aria-labelledby="tab-consistency" tabIndex={0}>
+                <ConsistencyTab
+                  selectedYears={orderedYears}
+                  consistencyByYear={consistencyByYear}
+                />
+              </div>
             )}
           </div>
         </>
       )}
+
+      <MatchStatsModal
+        record={selectedMatchRecord}
+        onClose={() => setSelectedMatchRecord(null)}
+      />
     </div>
   )
 }
 
 /**
- * Overview Tab Component
+ * Selector de años propio de la página.
+ * Avisa cuando se intenta pasar del máximo o por debajo del mínimo,
+ * en lugar de aplicar el límite en silencio.
  */
-function OverviewTab({ selectedYears, overviewByYear }) {
-  const metrics = [
-    { key: 'matches', label: 'Partidas', format: 'number' },
-    { key: 'winRate', label: 'Win Rate', format: 'percent' },
-    { key: 'avgGameTimeSeconds', label: 'Avg Game Time', format: 'duration' },
-    { key: 'avgHeroKills', label: 'Avg Hero Kills', format: 'decimal' },
-    { key: 'avgAssists', label: 'Avg Assists', format: 'decimal' },
-    { key: 'avgTakedowns', label: 'Avg Takedowns', format: 'decimal' },
-    { key: 'avgDeaths', label: 'Avg Deaths', format: 'decimal' },
-    { key: 'avgHeroDamage', label: 'Avg Hero Damage', format: 'compact' },
-    { key: 'avgSiegeDamage', label: 'Avg Siege Damage', format: 'compact' },
-    { key: 'avgDamageTaken', label: 'Avg Damage Taken', format: 'compact' },
-    { key: 'avgHealingShielding', label: 'Avg Healing/Shielding', format: 'compact' },
-    { key: 'avgSelfHealing', label: 'Avg Self Healing', format: 'compact' }
+function YearPicker({ availableYears, selectedYears, onYearsChange }) {
+  const [notice, setNotice] = useState(null)
+
+  const sortedYears = useMemo(
+    () => sortYearsAscending(availableYears).reverse(),
+    [availableYears]
+  )
+
+  const handleToggle = useCallback((year) => {
+    setNotice(null)
+
+    if (selectedYears.includes(year)) {
+      if (selectedYears.length <= MIN_YEARS) {
+        setNotice({
+          tone: 'warning',
+          text: `Debes mantener al menos ${MIN_YEARS} años seleccionados para comparar.`
+        })
+        return
+      }
+      onYearsChange(selectedYears.filter(y => y !== year))
+      return
+    }
+
+    if (selectedYears.length >= MAX_YEARS) {
+      setNotice({
+        tone: 'warning',
+        text: `Máximo ${MAX_YEARS} años a la vez. Quita un año antes de añadir ${year}.`
+      })
+      return
+    }
+
+    onYearsChange([...selectedYears, year].sort((a, b) => b - a))
+  }, [selectedYears, onYearsChange])
+
+  const handleSelectAll = useCallback(() => {
+    const toSelect = sortedYears.slice(0, MAX_YEARS)
+    onYearsChange(toSelect)
+    setNotice(
+      sortedYears.length > MAX_YEARS
+        ? {
+            tone: 'info',
+            text: `Se seleccionaron los ${MAX_YEARS} años más recientes de ${sortedYears.length} disponibles.`
+          }
+        : null
+    )
+  }, [sortedYears, onYearsChange])
+
+  const handleReset = useCallback(() => {
+    onYearsChange(sortedYears.slice(0, MIN_YEARS))
+    setNotice(null)
+  }, [sortedYears, onYearsChange])
+
+  const allSelected = sortedYears.length > 0 && selectedYears.length === Math.min(MAX_YEARS, sortedYears.length)
+
+  return (
+    <div className="surface p-4">
+      <div className="flex flex-col lg:flex-row lg:items-start gap-3">
+        <div className="flex-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            <h3 className="text-[15px] font-semibold text-ink">Años a comparar</h3>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-elevated px-2.5 py-0.5 text-[13px] text-ink-3">
+              <Icon name="users" size={13} />
+              Solo Geekos
+            </span>
+          </div>
+
+          {sortedYears.length === 0 ? (
+            <p className="text-[13px] text-ink-3">No hay años disponibles para comparar.</p>
+          ) : (
+            <div role="group" aria-label="Años a comparar" className="flex flex-wrap gap-2">
+              {sortedYears.map(year => {
+                const isSelected = selectedYears.includes(year)
+                return (
+                  <button
+                    key={year}
+                    type="button"
+                    onClick={() => handleToggle(year)}
+                    aria-pressed={isSelected}
+                    className={clsx(
+                      'inline-flex items-center justify-center gap-2 min-h-[36px] px-4',
+                      'rounded-[var(--radius-ctl)] border text-[13px] font-medium transition-colors',
+                      isSelected
+                        ? 'bg-brand/18 border-brand/60 text-ink'
+                        : 'bg-surface border-line text-ink-3 hover:text-ink hover:border-line-strong'
+                    )}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={yearDotStyle(year)}
+                      aria-hidden="true"
+                    />
+                    {year}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          <p className="mt-2.5 text-[13px] text-ink-4">
+            El color de cada año es sólo una ayuda visual; el año se muestra siempre como texto.
+          </p>
+        </div>
+
+        {/* Contador y acciones */}
+        <div className="flex flex-col items-start lg:items-end gap-2 shrink-0">
+          <span className="inline-flex items-center gap-1.5 text-[13px] text-ink-3">
+            <Icon name="calendar" size={14} />
+            {selectedYears.length} de {MAX_YEARS} años seleccionados
+          </span>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleSelectAll}
+              disabled={allSelected}
+              className="px-3 py-2 rounded-[var(--radius-ctl)] bg-surface border border-line text-[13px] font-medium text-ink-2 hover:text-ink hover:border-line-strong transition-colors disabled:opacity-40 disabled:hover:text-ink-2"
+            >
+              Seleccionar todos
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              disabled={selectedYears.length === Math.min(MIN_YEARS, sortedYears.length)}
+              className="px-3 py-2 rounded-[var(--radius-ctl)] bg-surface border border-line text-[13px] font-medium text-ink-2 hover:text-ink hover:border-line-strong transition-colors disabled:opacity-40 disabled:hover:text-ink-2"
+            >
+              Usar los 2 más recientes
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Avisos del selector (límite de años) */}
+      <div aria-live="polite" className="mt-3 min-h-[20px]">
+        {notice && (
+          <p
+            className={clsx(
+              'inline-flex items-center gap-1.5 text-[13px]',
+              notice.tone === 'warning' ? 'text-negative' : 'text-ink-3'
+            )}
+          >
+            <Icon name="info" size={14} />
+            {notice.text}
+          </p>
+        )}
+        {!notice && selectedYears.length < MIN_YEARS && (
+          <p className="inline-flex items-center gap-1.5 text-[13px] text-negative">
+            <Icon name="info" size={14} />
+            Selecciona al menos {MIN_YEARS} años para poder comparar.
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Métricas de la tabla comparativa, en español. */
+const OVERVIEW_METRICS = [
+  { key: 'matches', label: 'Partidas', format: 'number' },
+  { key: 'winRate', label: 'Win rate', format: 'percent' },
+  { key: 'avgGameTimeSeconds', label: 'Duración media', format: 'duration' },
+  { key: 'avgHeroKills', label: 'Bajas por partida', format: 'decimal' },
+  { key: 'avgAssists', label: 'Asistencias por partida', format: 'decimal' },
+  { key: 'avgTakedowns', label: 'Eliminaciones por partida', format: 'decimal' },
+  { key: 'avgDeaths', label: 'Muertes por partida', format: 'decimal' },
+  { key: 'avgHeroDamage', label: 'Daño medio a héroes', format: 'compact' },
+  { key: 'avgSiegeDamage', label: 'Daño medio a estructuras', format: 'compact' },
+  { key: 'avgDamageTaken', label: 'Daño medio recibido', format: 'compact' },
+  { key: 'avgHealingShielding', label: 'Curación y protección media', format: 'compact' },
+  { key: 'avgSelfHealing', label: 'Autocuración media', format: 'compact' }
+]
+
+/**
+ * Pestaña de resumen: tabla comparativa métrica × año con la delta.
+ */
+function OverviewTab({ selectedYears, overviewByYear, oldestYear, newestYear }) {
+  const [sort, setSort] = useState({ key: null, direction: 'asc' })
+
+  const metrics = OVERVIEW_METRICS
+
+  const formatValue = (val, format) => {
+    switch (format) {
+      case 'percent':
+        return formatPercent(val)
+      case 'duration':
+        return formatDuration(val)
+      case 'compact':
+        return formatCompact(val)
+      case 'decimal':
+        return formatDecimal(val, 1)
+      default:
+        return formatNumber(val)
+    }
+  }
+
+  // Filas de la tabla: una por métrica, con los valores de cada año y la delta
+  const rows = useMemo(() => {
+    return metrics.map(metric => {
+      const valuesByYear = {}
+      for (const year of selectedYears) {
+        valuesByYear[year] = overviewByYear[year]?.[metric.key] || 0
+      }
+      const row = { name: metric.label, format: metric.format, valuesByYear }
+      for (const year of selectedYears) {
+        row[`y${year}`] = valuesByYear[year]
+      }
+      row.delta = computeDelta(valuesByYear, selectedYears)
+      return row
+    })
+  }, [metrics, overviewByYear, selectedYears])
+
+  const handleSort = useCallback((key) => {
+    setSort(prev => {
+      if (prev.key === key) {
+        return { key, direction: prev.direction === 'asc' ? 'desc' : 'asc' }
+      }
+      return { key, direction: 'asc' }
+    })
+  }, [])
+
+  // Ordenación (el componente SortableTable no ordena por sí mismo)
+  const sortedRows = useMemo(() => {
+    if (!sort.key) return rows
+    const factor = sort.direction === 'asc' ? 1 : -1
+    return [...rows].sort((a, b) => {
+      if (sort.key === 'name') return a.name.localeCompare(b.name, 'es') * factor
+      const av = a[sort.key] ?? 0
+      const bv = b[sort.key] ?? 0
+      return (av - bv) * factor
+    })
+  }, [rows, sort])
+
+  const columns = [
+    { key: 'name', label: 'Métrica', sortable: true },
+    ...selectedYears.map(year => ({
+      key: `y${year}`,
+      label: (
+        <span className="inline-flex items-center gap-1.5" title={`Valores de ${year}`}>
+          <span
+            className="w-2 h-2 rounded-full shrink-0"
+            style={yearDotStyle(year)}
+            aria-hidden="true"
+          />
+          {year}
+        </span>
+      ),
+      sortable: true
+    })),
+    {
+      key: 'delta',
+      label: (
+        <span title="Diferencia entre el año más reciente y el más antiguo seleccionado">
+          Δ (reciente − antiguo)
+        </span>
+      ),
+      sortable: true
+    }
   ]
 
+  const renderCell = (row, col) => {
+    if (col.key === 'name') {
+      return <span className="text-ink font-medium">{row.name}</span>
+    }
+    if (col.key === 'delta') {
+      const tone = row.delta > 0 ? 'text-positive' : row.delta < 0 ? 'text-negative' : 'text-ink-3'
+      return (
+        <span className={clsx('font-semibold tabular-nums', tone)}>
+          {row.delta > 0 ? '+' : ''}
+          {formatValue(row.delta, row.format)}
+        </span>
+      )
+    }
+    return (
+      <span className="text-ink-2 tabular-nums">
+        {formatValue(row[col.key], row.format)}
+      </span>
+    )
+  }
+
+  const deltaExplanation = selectedYears.length >= 2
+    ? `Δ = valor de ${newestYear} − valor de ${oldestYear}. Es la diferencia entre el año más reciente y el más antiguo seleccionado.`
+    : 'Selecciona al menos 2 años para ver la diferencia entre temporadas.'
+
   return (
-    <div className="space-y-6">
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse">
-          <thead>
-            <tr className="border-b border-slate-700/50">
-              <th className="text-left text-slate-400 text-xs font-semibold py-3 px-4">Métrica</th>
-              {selectedYears.map(year => (
-                <th
-                  key={year}
-                  className="text-center text-xs font-semibold py-3 px-4"
-                  style={{ color: getYearColor(year) }}
-                >
-                  {year}
-                </th>
-              ))}
-              {selectedYears.length >= 2 && (
-                <th className="text-center text-slate-400 text-xs font-semibold py-3 px-4">
-                  Δ (Último - Primero)
-                </th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {metrics.map(metric => {
-              const firstYear = selectedYears[selectedYears.length - 1]
-              const lastYear = selectedYears[0]
-              const firstValue = overviewByYear[firstYear]?.[metric.key] || 0
-              const lastValue = overviewByYear[lastYear]?.[metric.key] || 0
-              const delta = lastValue - firstValue
+    <div className="space-y-3">
+      <SortableTable
+        caption={`Comparativa por métrica entre ${selectedYears.join(', ')}`}
+        columns={columns}
+        rows={sortedRows}
+        sort={sort.key ? sort : null}
+        onSort={handleSort}
+        renderCell={renderCell}
+        pageSize={25}
+        emptyMessage="No hay métricas que comparar"
+      />
 
-              const formatValue = (val) => {
-                switch (metric.format) {
-                  case 'percent':
-                    return formatPercent(val)
-                  case 'duration':
-                    return formatDuration(val)
-                  case 'compact':
-                    return formatCompact(val)
-                  case 'decimal':
-                    return formatDecimal(val, 1)
-                  default:
-                    return formatNumber(val)
-                }
-              }
-
-              const deltaColor = delta > 0 ? 'text-emerald-400' : delta < 0 ? 'text-red-400' : 'text-slate-400'
-
-              return (
-                <tr key={metric.key} className="border-b border-slate-700/30 hover:bg-slate-800/20">
-                  <td className="text-slate-300 text-sm py-3 px-4">{metric.label}</td>
-                  {selectedYears.map(year => {
-                    const value = overviewByYear[year]?.[metric.key] || 0
-                    return (
-                      <td key={year} className="text-center text-white font-semibold py-3 px-4">
-                        {formatValue(value)}
-                      </td>
-                    )
-                  })}
-                  {selectedYears.length >= 2 && (
-                    <td className={`text-center font-semibold py-3 px-4 ${deltaColor}`}>
-                      {delta > 0 ? '+' : ''}{formatValue(delta)}
-                    </td>
-                  )}
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+      <p className="flex items-start gap-2 text-[13px] text-ink-3">
+        <span className="mt-0.5 shrink-0 text-brand-soft">
+          <Icon name="info" size={14} />
+        </span>
+        {deltaExplanation}
+      </p>
     </div>
   )
 }
 
 /**
- * Records Tab Component
+ * Pestaña de récords: ficha por récord y por año.
  */
-function RecordsTab({ selectedYears, recordsByYear }) {
+function RecordsTab({ selectedYears, recordsByYear, onViewMatchStats }) {
   return (
-    <div className="space-y-6">
-      <div className="text-slate-400 text-sm mb-4">
-        Récords por partida (máximo valor en una sola partida)
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    <div className="space-y-4">
+      <SectionHeader
+        title="Récords por partida"
+        subtitle="Máximo alcanzado en una sola partida de cada año"
+      />
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {selectedYears.map(year => {
           const records = recordsByYear[year] || []
           return (
-            <div key={year}>
-              <h3 className="text-white font-semibold text-lg mb-4" style={{ color: getYearColor(year) }}>
-                {year} Records
-              </h3>
-              <div className="space-y-4">
-                {records.length === 0 ? (
-                  <p className="text-slate-500 text-sm">No hay récords disponibles</p>
-                ) : (
-                  records.map((record, idx) => (
-                    <RecordCard key={idx} record={record} year={year} />
-                  ))
-                )}
+            <div key={year} className="surface p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <span
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  style={yearDotStyle(year)}
+                  aria-hidden="true"
+                />
+                <h3 className="text-[15px] font-semibold text-ink">Récords de {year}</h3>
               </div>
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
 
-/**
- * Consistency Tab Component
- */
-function ConsistencyTab({ selectedYears, consistencyByYear }) {
-  const metricKeys = Object.keys(consistencyByYear[selectedYears[0]] || {})
-
-  return (
-    <div className="space-y-6">
-      <div className="bg-slate-800/30 rounded-lg border border-slate-700/50 p-4 mb-4">
-        <p className="text-slate-300 text-sm">
-          <strong>P90</strong> = percentil 90, representa un juego típico de alto rendimiento, menos sensible a valores atípicos que el máximo.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 gap-6">
-        {metricKeys.map(metricKey => {
-          const firstConsistency = consistencyByYear[selectedYears[selectedYears.length - 1]]?.[metricKey]
-          const lastConsistency = consistencyByYear[selectedYears[0]]?.[metricKey]
-          
-          if (!firstConsistency?.hasData && !lastConsistency?.hasData) return null
-
-          return (
-            <div key={metricKey} className="bg-slate-800/30 rounded-lg border border-slate-700/50 p-6">
-              <div className="text-slate-300 font-semibold text-lg mb-4">
-                {firstConsistency?.label || lastConsistency?.label}
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse">
-                  <thead>
-                    <tr className="border-b border-slate-700/50">
-                      <th className="text-left text-slate-400 text-xs font-semibold py-2 px-4">Año</th>
-                      <th className="text-center text-slate-400 text-xs font-semibold py-2 px-4">Mediana</th>
-                      <th className="text-center text-slate-400 text-xs font-semibold py-2 px-4">P90</th>
-                      <th className="text-center text-slate-400 text-xs font-semibold py-2 px-4">IQR</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {selectedYears.map(year => {
-                      const cons = consistencyByYear[year]?.[metricKey]
-                      if (!cons?.hasData) return null
-                      return (
-                        <tr key={year} className="border-b border-slate-700/30">
-                          <td className="text-slate-300 text-sm py-2 px-4" style={{ color: getYearColor(year) }}>
-                            {year}
-                          </td>
-                          <td className="text-center text-white font-semibold py-2 px-4">
-                            {formatCompact(cons.median)}
-                          </td>
-                          <td className="text-center text-white font-semibold py-2 px-4">
-                            {formatCompact(cons.p90)}
-                          </td>
-                          <td className="text-center text-white font-semibold py-2 px-4">
-                            {formatCompact(cons.iqr)}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              {selectedYears.length >= 2 && (
-                <div className="mt-4 pt-4 border-t border-slate-700/50">
-                  <div className="grid grid-cols-3 gap-4">
-                    <div>
-                      <div className="text-slate-500 text-xs mb-1">Δ Mediana</div>
-                      <div className={`text-sm font-semibold ${
-                        lastConsistency?.median > firstConsistency?.median ? 'text-emerald-400' :
-                        lastConsistency?.median < firstConsistency?.median ? 'text-red-400' : 'text-slate-400'
-                      }`}>
-                        {lastConsistency?.median > firstConsistency?.median ? '+' : ''}
-                        {formatCompact((lastConsistency?.median || 0) - (firstConsistency?.median || 0))}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-slate-500 text-xs mb-1">Δ P90</div>
-                      <div className={`text-sm font-semibold ${
-                        lastConsistency?.p90 > firstConsistency?.p90 ? 'text-emerald-400' :
-                        lastConsistency?.p90 < firstConsistency?.p90 ? 'text-red-400' : 'text-slate-400'
-                      }`}>
-                        {lastConsistency?.p90 > firstConsistency?.p90 ? '+' : ''}
-                        {formatCompact((lastConsistency?.p90 || 0) - (firstConsistency?.p90 || 0))}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-slate-500 text-xs mb-1">Δ IQR</div>
-                      <div className={`text-sm font-semibold ${
-                        lastConsistency?.iqr > firstConsistency?.iqr ? 'text-amber-400' :
-                        lastConsistency?.iqr < firstConsistency?.iqr ? 'text-emerald-400' : 'text-slate-400'
-                      }`}>
-                        {lastConsistency?.iqr > firstConsistency?.iqr ? '+' : ''}
-                        {formatCompact((lastConsistency?.iqr || 0) - (firstConsistency?.iqr || 0))}
-                      </div>
-                    </div>
-                  </div>
+              {records.length === 0 ? (
+                <p className="text-[13px] text-ink-3">No hay récords disponibles para {year}.</p>
+              ) : (
+                <div className="space-y-3">
+                  {records.map((record, idx) => (
+                    <RecordCard
+                      key={`${year}-${idx}`}
+                      record={record}
+                      year={year}
+                      onViewMatchStats={onViewMatchStats}
+                    />
+                  ))}
                 </div>
               )}
             </div>
@@ -698,57 +962,362 @@ function ConsistencyTab({ selectedYears, consistencyByYear }) {
 }
 
 /**
- * Record Card Component
+ * Pestaña de constancia: mediana, P90 e IQR por métrica y año.
  */
-function RecordCard({ record, year }) {
-  const yearColor = getYearColor(year)
+function ConsistencyTab({ selectedYears, consistencyByYear }) {
+  // Unión de las métricas disponibles en todos los años seleccionados
+  const metricKeys = useMemo(() => {
+    const keys = []
+    for (const year of selectedYears) {
+      for (const key of Object.keys(consistencyByYear[year] || {})) {
+        if (!keys.includes(key)) keys.push(key)
+      }
+    }
+    return keys
+  }, [consistencyByYear, selectedYears])
 
-  const formatValue = (val, isTime = false) => {
-    if (isTime) return formatDuration(val)
+  return (
+    <div className="space-y-4">
+      <div className="flex items-start gap-2.5 rounded-[var(--radius-ctl)] border border-line bg-elevated/60 px-3.5 py-2.5">
+        <span className="mt-0.5 shrink-0 text-brand-soft">
+          <Icon name="info" size={16} />
+        </span>
+        <p className="text-[13px] text-ink-3">
+          <span className="text-ink-2 font-medium">P90</span> es el percentil 90: representa una partida
+          típica de alto rendimiento y es menos sensible a valores atípicos que el máximo. El{' '}
+          <span className="text-ink-2 font-medium">IQR</span> mide la dispersión: cuanto menor, más
+          constante es el jugador.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4">
+        {metricKeys.map(metricKey => {
+          const label =
+            consistencyByYear[selectedYears[0]]?.[metricKey]?.label ||
+            consistencyByYear[selectedYears[selectedYears.length - 1]]?.[metricKey]?.label ||
+            metricKey
+
+          const hasData = selectedYears.some(
+            year => consistencyByYear[year]?.[metricKey]?.hasData
+          )
+          if (!hasData) return null
+
+          // Delta: valor del año más reciente menos el del más antiguo
+          const medians = {}
+          const p90s = {}
+          const iqrs = {}
+          for (const year of selectedYears) {
+            const cons = consistencyByYear[year]?.[metricKey]
+            medians[year] = cons?.median || 0
+            p90s[year] = cons?.p90 || 0
+            iqrs[year] = cons?.iqr || 0
+          }
+          const deltaMedian = computeDelta(medians, selectedYears)
+          const deltaP90 = computeDelta(p90s, selectedYears)
+          const deltaIqr = computeDelta(iqrs, selectedYears)
+
+          return (
+            <div key={metricKey} className="surface p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="shrink-0 text-brand-soft">
+                  <Icon name="chart" size={16} />
+                </span>
+                <h3 className="text-[15px] font-semibold text-ink">{label}</h3>
+              </div>
+
+              <ConsistencyTable
+                metricKey={metricKey}
+                selectedYears={selectedYears}
+                consistencyByYear={consistencyByYear}
+              />
+
+              {selectedYears.length >= 2 && (
+                <div className="mt-4 pt-4 border-t border-line grid grid-cols-3 gap-3">
+                  <DeltaTile
+                    label="Δ mediana"
+                    value={formatCompact(deltaMedian)}
+                    tone={deltaMedian > 0 ? 'positive' : deltaMedian < 0 ? 'negative' : 'neutral'}
+                  />
+                  <DeltaTile
+                    label="Δ P90"
+                    value={formatCompact(deltaP90)}
+                    tone={deltaP90 > 0 ? 'positive' : deltaP90 < 0 ? 'negative' : 'neutral'}
+                  />
+                  <DeltaTile
+                    label="Δ IQR"
+                    value={formatCompact(deltaIqr)}
+                    tone={deltaIqr < 0 ? 'positive' : deltaIqr > 0 ? 'negative' : 'neutral'}
+                    hint="Menor IQR = más constante"
+                  />
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Tabla de constancia de una métrica (un año por fila).
+ */
+function ConsistencyTable({ metricKey, selectedYears, consistencyByYear }) {
+  const [sort, setSort] = useState({ key: null, direction: 'asc' })
+
+  const rows = useMemo(() => {
+    return selectedYears.map(year => {
+      const cons = consistencyByYear[year]?.[metricKey]
+      return {
+        name: String(year),
+        year,
+        mediana: cons?.median || 0,
+        p90: cons?.p90 || 0,
+        iqr: cons?.iqr || 0
+      }
+    })
+  }, [selectedYears, consistencyByYear, metricKey])
+
+  const sortedRows = useMemo(() => {
+    if (!sort.key) return rows
+    const factor = sort.direction === 'asc' ? 1 : -1
+    return [...rows].sort((a, b) => {
+      if (sort.key === 'name') return (a.year - b.year) * factor
+      return ((a[sort.key] ?? 0) - (b[sort.key] ?? 0)) * factor
+    })
+  }, [rows, sort])
+
+  const handleSort = useCallback((key) => {
+    setSort(prev => {
+      if (prev.key === key) {
+        return { key, direction: prev.direction === 'asc' ? 'desc' : 'asc' }
+      }
+      return { key, direction: 'asc' }
+    })
+  }, [])
+
+  const columns = [
+    { key: 'name', label: 'Año', sortable: true },
+    { key: 'mediana', label: 'Mediana', sortable: true },
+    { key: 'p90', label: 'P90', sortable: true },
+    { key: 'iqr', label: 'IQR', sortable: true }
+  ]
+
+  const renderCell = (row, col) => {
+    if (col.key === 'name') {
+      return (
+        <span className="inline-flex items-center gap-2 text-ink font-medium">
+          <span
+            className="w-2 h-2 rounded-full shrink-0"
+            style={yearDotStyle(row.year)}
+            aria-hidden="true"
+          />
+          {row.year}
+        </span>
+      )
+    }
+    return <span className="text-ink-2 tabular-nums">{formatCompact(row[col.key])}</span>
+  }
+
+  return (
+    <SortableTable
+      caption={`Constancia por año: ${metricKey}`}
+      columns={columns}
+      rows={sortedRows}
+      sort={sort.key ? sort : null}
+      onSort={handleSort}
+      renderCell={renderCell}
+      pageSize={25}
+      emptyMessage="No hay datos de constancia"
+    />
+  )
+}
+
+/**
+ * Ficha de un delta de la pestaña de constancia.
+ */
+function DeltaTile({ label, value, tone = 'neutral', hint }) {
+  const toneClass =
+    tone === 'positive'
+      ? 'text-positive'
+      : tone === 'negative'
+        ? 'text-negative'
+        : 'text-ink-2'
+
+  return (
+    <div>
+      <div className="t-label">{label}</div>
+      <div className={clsx('text-[13px] font-semibold tabular-nums mt-1', toneClass)}>
+        {value}
+      </div>
+      {hint && <div className="text-[13px] text-ink-4 mt-0.5">{hint}</div>}
+    </div>
+  )
+}
+
+/**
+ * Ficha de un récord.
+ */
+function RecordCard({ record, year, onViewMatchStats }) {
+  const hasMatchStats = !!record?.match
+
+  const formatValue = (val) => {
+    if (record.format === 'time') return formatDuration(val)
+    if (record.format === 'number') return formatNumber(val)
     return formatCompact(val)
   }
 
-  const isTimeMetric = record.label.includes('Time') || record.label.includes('On Fire')
+  const isWin = record.context.winner === 'Victoria'
 
   return (
-    <div className="bg-slate-800/30 rounded-lg border border-slate-700/50 p-4">
-      <div className="flex items-start justify-between mb-3">
-        <div>
-          <div className="text-slate-400 text-xs font-medium mb-1">{record.label}</div>
-          <div className="text-white text-2xl font-bold" style={{ color: yearColor }}>
-            {formatValue(record.value, isTimeMetric)}
+    <div className="rounded-[var(--radius-ctl)] border border-line bg-elevated/50 p-3">
+      <div className="flex items-start justify-between gap-2 mb-2">
+        <div className="min-w-0">
+          <div className="t-label">{record.label}</div>
+          <div className="text-xl font-bold text-ink mt-1 tabular-nums">
+            {formatValue(record.value)}
           </div>
         </div>
+        {hasMatchStats && (
+          <button
+            type="button"
+            onClick={() => onViewMatchStats?.(record)}
+            className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[var(--radius-ctl)] border border-line bg-surface text-[13px] font-medium text-ink-2 hover:text-ink hover:border-line-strong transition-colors"
+          >
+            <Icon name="chart" size={13} />
+            Ver todas las estadísticas
+          </button>
+        )}
       </div>
+
       {record.context.gameTime > 0 && (
-        <div className="mb-2">
-          <div className="text-slate-500 text-xs">
-            Per minute: <span className="text-slate-300">{formatValue(record.perMinute, isTimeMetric)}</span>
-          </div>
+        <div className="text-[13px] text-ink-4 mb-2">
+          Por minuto: <span className="text-ink-2">{formatValue(record.perMinute)}</span>
         </div>
       )}
-      <div className="pt-3 border-t border-slate-700/50 space-y-1">
-        <div className="text-slate-500 text-xs">
-          <strong>Hero:</strong> {record.context.heroName}
-        </div>
-        <div className="text-slate-500 text-xs">
-          <strong>Map:</strong> {record.context.map}
-        </div>
-        {record.context.gameMode && (
-          <div className="text-slate-500 text-xs">
-            <strong>Mode:</strong> {record.context.gameMode}
-          </div>
+
+      <dl className="pt-2.5 border-t border-line space-y-1">
+        <ContextRow icon="hero" label="Héroe" value={record.context.heroName} />
+        <ContextRow icon="target" label="Mapa" value={record.context.map} />
+        {record.context.gameMode && record.context.gameMode !== 'N/D' && (
+          <ContextRow icon="chart" label="Modo" value={record.context.gameMode} />
         )}
-        <div className="text-slate-500 text-xs">
-          <strong>Duration:</strong> {formatDuration(record.context.gameTime)}
+        <ContextRow icon="clock" label="Duración" value={formatDuration(record.context.gameTime)} />
+        <ContextRow icon="calendar" label="Fecha" value={record.context.date} />
+        <ContextRow
+          icon={isWin ? 'trophy' : 'shield'}
+          label="Resultado"
+          value={record.context.winner}
+          tone={isWin ? 'positive' : 'negative'}
+        />
+      </dl>
+    </div>
+  )
+}
+
+/**
+ * Fila de contexto (metadatos de la partida).
+ */
+function ContextRow({ icon, label, value, tone = 'neutral' }) {
+  const valueClass =
+    tone === 'positive'
+      ? 'text-positive'
+      : tone === 'negative'
+        ? 'text-negative'
+        : 'text-ink-2'
+
+  return (
+    <div className="flex items-center gap-2 text-[13px]">
+      <span className="shrink-0 text-ink-4">
+        <Icon name={icon} size={13} />
+      </span>
+      <dt className="text-ink-4">{label}:</dt>
+      <dd className={clsx('truncate', valueClass)}>{value}</dd>
+    </div>
+  )
+}
+
+/**
+ * Modal con las estadísticas completas de la partida.
+ */
+function MatchStatsModal({ record, onClose }) {
+  const match = record?.match
+
+  if (!record) return null
+
+  const formatMatchValue = (value, metricKey) => {
+    // Duraciones (segundos)
+    if (metricKey === 'onFire' || metricKey === 'spentDeadSeconds' || metricKey === 'gameTimeSeconds') {
+      return formatDuration(value || 0)
+    }
+    // Defaults: números grandes (compacto tipo K/M)
+    return formatCompact(value || 0)
+  }
+
+  const STAT_KEYS = [
+    { key: 'heroKills', label: 'Bajas' },
+    { key: 'assists', label: 'Asistencias' },
+    { key: 'takedowns', label: 'Eliminaciones' },
+    { key: 'deaths', label: 'Muertes' },
+    { key: 'heroDamage', label: 'Daño a héroes' },
+    { key: 'siegeDamage', label: 'Daño a estructuras' },
+    { key: 'damageTaken', label: 'Daño recibido' },
+    { key: 'healingShielding', label: 'Curación y protección' },
+    { key: 'selfHealing', label: 'Autocuración' },
+    { key: 'experience', label: 'Experiencia' },
+    { key: 'spentDeadSeconds', label: 'Tiempo muerto' },
+    { key: 'onFire', label: 'Tiempo en llamas' },
+    { key: 'mercCampCaptures', label: 'Capturas de campamento' },
+    { key: 'regenGlobes', label: 'Globos de regeneración' }
+  ]
+
+  return (
+    <Dialog
+      open={!!record}
+      onClose={onClose}
+      title="Estadísticas de la partida"
+      maxWidth="max-w-4xl"
+    >
+      <div className="p-5 border-b border-line">
+        <h3 className="text-base sm:text-lg font-bold text-ink pr-10">
+          Estadísticas de la partida
+        </h3>
+        <p className="text-[13px] text-ink-3 mt-1">
+          {record.context.heroName} · {record.context.map} · {formatDuration(record.context.gameTime)}
+        </p>
+      </div>
+
+      <div className="p-5 overflow-y-auto space-y-4">
+        <div className="rounded-[var(--radius-ctl)] border border-line bg-elevated/50 p-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[13px] text-ink-2">
+            <div><span className="text-ink-4">Héroe:</span> {record.context.heroName}</div>
+            <div><span className="text-ink-4">Mapa:</span> {record.context.map}</div>
+            {record.context.gameMode && record.context.gameMode !== 'N/D' && (
+              <div><span className="text-ink-4">Modo:</span> {record.context.gameMode}</div>
+            )}
+            <div><span className="text-ink-4">Duración:</span> {formatDuration(record.context.gameTime)}</div>
+            <div><span className="text-ink-4">Fecha:</span> {record.context.date}</div>
+            <div><span className="text-ink-4">Resultado:</span> {record.context.winner}</div>
+            {record.context.team && record.context.team !== 'N/D' && (
+              <div className="sm:col-span-2"><span className="text-ink-4">Equipo:</span> {record.context.team}</div>
+            )}
+          </div>
         </div>
-        <div className="text-slate-500 text-xs">
-          <strong>Date:</strong> {record.context.date}
-        </div>
-        <div className="text-slate-500 text-xs">
-          <strong>Result:</strong> {record.context.winner}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {STAT_KEYS.map(({ key, label }) => (
+            <div
+              key={key}
+              className="rounded-[var(--radius-ctl)] border border-line bg-elevated/50 p-3"
+            >
+              <div className="t-label">{label}</div>
+              <div className="text-[13px] font-semibold text-ink mt-1 tabular-nums">
+                {formatMatchValue(match?.[key], key)}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
-    </div>
+    </Dialog>
   )
 }

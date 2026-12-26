@@ -1,56 +1,58 @@
+import { useId } from 'react'
 import clsx from 'clsx'
+import { Icon } from './Icon'
 
 /**
- * Search input component
+ * Campo de búsqueda con etiqueta asociada.
  * @param {Object} props
- * @param {string} props.value - Current value
- * @param {Function} props.onChange - Change handler
- * @param {string} props.placeholder - Placeholder text
- * @param {string} props.className - Additional CSS classes
+ * @param {string} props.value
+ * @param {Function} props.onChange
+ * @param {string} props.placeholder
+ * @param {string} [props.label]
  */
-export function SearchInput({ value, onChange, placeholder = 'Buscar...', className, showLabel = false }) {
+export function SearchInput({
+  value,
+  onChange,
+  placeholder = 'Buscar…',
+  label = 'Buscar',
+  className,
+  showLabel = false
+}) {
+  const id = useId()
+
   return (
-    <div className={clsx('relative flex flex-col gap-1 sm:gap-1.5', className)}>
+    <div className={clsx('relative flex flex-col gap-1.5', className)}>
       {showLabel && (
-        <label className="text-slate-300 text-[10px] sm:text-xs font-semibold uppercase tracking-wide">Buscar</label>
+        <label htmlFor={id} className="t-label">
+          {label}
+        </label>
       )}
       <div className="relative">
-        <div className="absolute inset-y-0 left-0 pl-2.5 sm:pl-3 flex items-center pointer-events-none">
-          <svg 
-            className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-400" 
-            fill="none" 
-            stroke="currentColor" 
-            viewBox="0 0 24 24"
-          >
-            <path 
-              strokeLinecap="round" 
-              strokeLinejoin="round" 
-              strokeWidth={2} 
-              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" 
-            />
-          </svg>
+        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+          <Icon name="search" size={15} className="text-ink-4" />
         </div>
         <input
-          type="text"
+          id={id}
+          type="search"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
+          aria-label={showLabel ? undefined : label}
           className={clsx(
-            'w-full bg-surface-1 border-0 rounded-lg shadow-sm',
-            'pl-8 sm:pl-10 pr-8 sm:pr-10 py-2 sm:py-2.5 text-white text-xs sm:text-sm font-medium',
-            'placeholder-slate-500',
-            'focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:ring-offset-2 focus:ring-offset-surface-1',
-            'hover:bg-surface-2 transition-all duration-200'
+            'w-full bg-surface border border-line rounded-[var(--radius-ctl)]',
+            'pl-9 pr-9 py-2 text-[13px] text-ink font-medium',
+            'placeholder:text-ink-4',
+            'hover:border-line-strong transition-colors'
           )}
         />
         {value && (
           <button
+            type="button"
             onClick={() => onChange('')}
-            className="absolute inset-y-0 right-0 pr-2.5 sm:pr-3 flex items-center text-slate-400 hover:text-white transition-colors"
+            aria-label="Borrar búsqueda"
+            className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-ink-4 hover:text-ink transition-colors"
           >
-            <svg className="h-3.5 w-3.5 sm:h-4 sm:w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            <Icon name="close" size={14} />
           </button>
         )}
       </div>

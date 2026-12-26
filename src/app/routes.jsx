@@ -5,83 +5,97 @@ import { Players } from '../pages/Players'
 import { Premios } from '../pages/Premios'
 import { Geekos } from '../pages/Geekos'
 import { YearComparison } from '../pages/YearComparison'
+import { Icon } from '../components/Icon'
 
 /**
- * Route configuration for the dashboard
+ * Configuración de rutas del dashboard.
+ * El enrutado es por hash (#/heroes) para no depender de librerías externas
+ * y permitir URLs compartibles, botón "atrás" y recarga en la misma vista.
  */
 export const routes = [
   {
     id: 'overview',
-    label: 'Overview',
-    icon: '📊',
-    component: Overview
+    label: 'Resumen',
+    icon: 'dashboard',
+    component: Overview,
+    description: 'Totales y tendencias de la comunidad'
   },
   {
     id: 'heroes',
     label: 'Héroes',
-    icon: '⚔️',
-    component: Heroes
+    icon: 'hero',
+    component: Heroes,
+    description: 'Rendimiento por héroe'
   },
-  // {
-  //   id: 'stats',
-  //   label: 'Estadísticas',
-  //   icon: '📈',
-  //   component: Stats
-  // },
+  {
+    id: 'stats',
+    label: 'Estadísticas',
+    icon: 'chart',
+    component: Stats,
+    description: 'Métricas de héroes en tabla'
+  },
   {
     id: 'players',
     label: 'Jugadores',
-    icon: '👤',
-    component: Players
+    icon: 'players',
+    component: Players,
+    description: 'Ranking de la comunidad'
   },
   {
     id: 'comparison',
-    label: 'Comparación',
-    icon: '📊',
-    component: YearComparison
+    label: 'Comparar',
+    icon: 'compare',
+    component: YearComparison,
+    description: 'Un jugador, varios años'
   },
   {
     id: 'geekos',
     label: 'Geekos TCG',
-    icon: '🎴',
-    component: Geekos
+    icon: 'cards',
+    component: Geekos,
+    description: 'Colección de cartas'
   },
   {
     id: 'premios',
     label: 'Premios',
-    icon: '🎖️',
-    component: Premios
+    icon: 'award',
+    component: Premios,
+    description: 'Premios de la temporada'
   }
 ]
 
 /**
- * Tab navigation component
+ * Barra de navegación principal.
+ * Enlaces reales (hash) con `aria-current` y estado activo por subrayado.
+ *
  * @param {Object} props
- * @param {string} props.activeRoute - Current active route ID
- * @param {Function} props.onRouteChange - Route change handler
+ * @param {string} props.activeRoute
  */
-export function TabNav({ activeRoute, onRouteChange }) {
+export function TabNav({ activeRoute }) {
   return (
-    <nav className="bg-layer-mid/50 border-b border-slate-700/50 backdrop-blur-sm shadow-sm-custom relative z-10">
+    <nav aria-label="Secciones del dashboard" className="border-b border-line bg-bg-2/70 relative z-20">
       <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-8">
-        <div className="flex gap-1.5 sm:gap-2 overflow-x-auto py-2 sm:py-3 scrollbar-hide -mx-3 sm:-mx-4 lg:-mx-8 px-3 sm:px-4 lg:px-8">
-          {routes.map((route) => (
-            <button
-              key={route.id}
-              onClick={() => onRouteChange(route.id)}
-              className={`
-                flex items-center gap-1 sm:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2.5 rounded-lg text-xs sm:text-sm font-medium
-                transition-all duration-200 whitespace-nowrap relative shrink-0
-                ${activeRoute === route.id
-                  ? 'bg-indigo-600 text-white font-semibold shadow-elevated ring-2 ring-indigo-400/50'
-                  : 'bg-slate-700/80 text-slate-200 border border-slate-600/80 hover:bg-slate-600 hover:border-slate-500 hover:text-white shadow-sm-custom hover:shadow-md-custom'
-                }
-              `}
-            >
-              <span className="hidden sm:inline">{route.icon}</span>
-              <span>{route.label}</span>
-            </button>
-          ))}
+        <div className="flex gap-1 sm:gap-2 overflow-x-auto py-1.5 sm:py-2 scrollbar-hide">
+          {routes.map((route) => {
+            const active = activeRoute === route.id
+            return (
+              <a
+                key={route.id}
+                href={`#/${route.id}`}
+                aria-current={active ? 'page' : undefined}
+                className={`
+                  relative flex items-center gap-2 px-3 py-2 rounded-[var(--radius-ctl)] text-[13px] font-medium
+                  transition-colors duration-150 whitespace-nowrap shrink-0
+                  ${active
+                    ? 'text-white bg-brand/18 border border-brand/45'
+                    : 'text-ink-3 border border-transparent hover:text-ink hover:bg-elevated/60'}
+                `}
+              >
+                <Icon name={route.icon} size={16} className="shrink-0" />
+                <span>{route.label}</span>
+              </a>
+            )
+          })}
         </div>
       </div>
     </nav>
@@ -89,11 +103,17 @@ export function TabNav({ activeRoute, onRouteChange }) {
 }
 
 /**
- * Get component for a route ID
- * @param {string} routeId 
- * @returns {React.ComponentType}
+ * Devuelve el componente de página para un id de ruta
  */
 export function getRouteComponent(routeId) {
-  const route = routes.find(r => r.id === routeId)
+  const route = routes.find((r) => r.id === routeId)
   return route?.component || Overview
+}
+
+/**
+ * Devuelve la ruta activa a partir del hash de la URL
+ */
+export function getRouteFromHash(hash) {
+  const id = (hash || '').replace(/^#\/?/, '').split('?')[0]
+  return routes.some((r) => r.id === id) ? id : 'overview'
 }

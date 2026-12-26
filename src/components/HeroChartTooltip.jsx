@@ -139,18 +139,18 @@ function formatMetricLabel(key) {
     matches: 'Partidas',
     winRate: 'Win Rate',
     winRateWilson: 'Win Rate (Wilson)',
-    pickRate: 'Pick Rate',
+    pickRate: '% de picks',
     kda: 'KDA',
     dpm: 'DPM',
-    avgTotalDamage: 'Avg Daño',
-    avgHeroDamage: 'Avg D.Héroe',
-    avgSiegeDamage: 'Avg D.Asedio',
-    avgHealingShielding: 'Avg Curación',
-    avgKills: 'Avg Kills',
-    avgDeaths: 'Avg Muertes',
-    avgAssists: 'Avg Asistencias',
-    avgSpentDeadSeconds: 'Avg T.Muerto',
-    avgDamageTaken: 'Avg D.Recibido'
+    avgTotalDamage: 'Daño medio',
+    avgHeroDamage: 'Daño medio a héroe',
+    avgSiegeDamage: 'Daño medio a asedio',
+    avgHealingShielding: 'Curación media',
+    avgKills: 'Kills medios',
+    avgDeaths: 'Muertes medias',
+    avgAssists: 'Asistencias medias',
+    avgSpentDeadSeconds: 'T. muerto medio',
+    avgDamageTaken: 'Daño recibido medio'
   }
   return labels[key] || key
 }

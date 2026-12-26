@@ -7,7 +7,7 @@ import { getHeroImageSources } from '../utils/heroImage'
  * Size configurations for the avatar
  */
 const SIZES = {
-  xs: { container: 'w-6 h-6', text: 'text-[10px]' },
+  xs: { container: 'w-6 h-6', text: 'text-xs' },
   sm: { container: 'w-8 h-8', text: 'text-xs' },
   md: { container: 'w-10 h-10', text: 'text-sm' },
   lg: { container: 'w-16 h-16', text: 'text-xl' },
