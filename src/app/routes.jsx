@@ -3,6 +3,7 @@ import { Heroes } from '../pages/Heroes'
 import { Stats } from '../pages/Stats'
 import { Players } from '../pages/Players'
 import { Premios } from '../pages/Premios'
+import { PremiosAnuales } from '../pages/PremiosAnuales'
 import { Geekos } from '../pages/Geekos'
 import { YearComparison } from '../pages/YearComparison'
 import { Icon } from '../components/Icon'
@@ -61,6 +62,13 @@ export const routes = [
     icon: 'award',
     component: Premios,
     description: 'Premios de la temporada'
+  },
+  {
+    id: 'premios-anuales',
+    label: 'Premios/Año',
+    icon: 'calendar',
+    component: PremiosAnuales,
+    description: 'Premios por temporada y comparación entre años'
   }
 ]
 

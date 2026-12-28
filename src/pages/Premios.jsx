@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { loadAwardsCSV, formatAwardValue, getAwardColorClasses } from '../data/loadAwardsCSV'
+import { loadAwardsCSV } from '../data/loadAwardsCSV'
+import { AwardCard } from '../components/AwardCard'
 import { LoadingState } from '../components/LoadingState'
 import { Presentation } from './Presentation'
-import { Emote } from '../components/Emote'
 import { Icon } from '../components/Icon'
 
 /**
@@ -14,7 +14,7 @@ const CATEGORY_DEFS = [
     label: 'Combate',
     icon: 'sword',
     title: 'Estadísticas de combate',
-    names: ['Top Kills', 'Top Hero Damage', 'Top Deaths', 'Top Time Death', 'Top Assists']
+    names: ['Top Kills', 'Top Hero Damage', 'Top Deaths', 'Top Time Death', 'Top % Tiempo Muerto', 'Top Assists']
   },
   {
     id: 'healer',
@@ -45,125 +45,6 @@ const CATEGORY_DEFS = [
     names: ['Partida mas Corta', 'Partida mas Larga', 'Top Time OnFire']
   }
 ]
-
-/**
- * Tarjeta de un premio: cabecera con el nombre del ranking y la lista de entradas.
- */
-function AwardCard({ table, index }) {
-  const [isHovered, setIsHovered] = useState(false)
-  const colors = getAwardColorClasses(table.color)
-
-  // Retardo escalonado de la animación de entrada
-  const animationDelay = `${index * 0.1}s`
-
-  return (
-    <div
-      className={`
-        relative overflow-hidden rounded-xl border backdrop-blur-sm
-        bg-gradient-to-br ${colors.bg} ${colors.border}
-        transition-all duration-500 ease-out
-        hover:shadow-2xl
-        animate-card-enter
-      `}
-      style={{ animationDelay }}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-    >
-      {/* Resplandor animado de fondo */}
-      <div className={`absolute inset-0 opacity-0 transition-opacity duration-500 ${isHovered ? 'opacity-100' : ''}`}>
-        <div className={`absolute -top-20 -right-20 w-40 h-40 bg-gradient-radial ${colors.accent} opacity-10 blur-3xl`} />
-        <div className={`absolute -bottom-20 -left-20 w-40 h-40 bg-gradient-radial ${colors.accent} opacity-10 blur-3xl`} />
-      </div>
-
-      {/* Cabecera */}
-      <div className="relative p-4 border-b border-white/10">
-        <div className="flex items-center gap-3">
-          <span className="shrink-0">
-            <Emote emoji={table.icon} size="md" />
-          </span>
-          <div className="flex-1 min-w-0">
-            <h3 className={`font-bold text-lg ${colors.accent} truncate tracking-wide`}>{table.name}</h3>
-            <p className="text-xs text-ink-4 mt-0.5">{table.valueLabel}</p>
-          </div>
-          <div className={`px-2 py-1 rounded-md text-xs font-mono ${colors.badge}`}>TOP {table.entries.length}</div>
-        </div>
-      </div>
-
-      {/* Contenido de la tabla */}
-      <div className="relative p-3">
-        <div className="space-y-1">
-          {table.entries.map((entry, i) => {
-            const isFirst = i === 0
-            const value = entry[table.valueColumn]
-
-            return (
-              <div
-                key={i}
-                className={`
-                  relative flex items-center gap-3 p-2 rounded-lg
-                  transition-all duration-300
-                  ${isFirst ? `bg-gradient-to-r ${colors.bg} border ${colors.border} shadow-lg` : 'hover:bg-white/5'}
-                `}
-              >
-                {/* Posición */}
-                <div
-                  className={`
-                    w-7 h-7 flex items-center justify-center rounded-md font-bold text-sm
-                    ${
-                      isFirst
-                        ? 'bg-gradient-to-br from-amber-400 to-amber-600 text-black shadow-lg shadow-amber-500/30'
-                        : i === 1
-                          ? 'bg-slate-400/20 text-slate-300'
-                          : i === 2
-                            ? 'bg-amber-900/30 text-amber-600'
-                            : 'bg-slate-700/30 text-slate-500'
-                    }
-                  `}
-                >
-                  {i + 1}
-                </div>
-
-                {/* Jugador y héroe */}
-                <div className="flex-1 min-w-0">
-                  <div className={`font-semibold truncate ${isFirst ? 'text-white' : 'text-slate-200'}`}>
-                    {entry.PlayerName || '-'}
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-ink-4">
-                    <span className="truncate">{entry.HeroName || '-'}</span>
-                    {entry.Winner === 'Yes' && <span className="text-positive font-medium">Victoria</span>}
-                    {entry.Winner === 'No' && <span className="text-negative/70 font-medium">Derrota</span>}
-                  </div>
-                </div>
-
-                {/* Valor */}
-                <div className="text-right">
-                  <div className={`font-mono font-bold text-sm ${isFirst ? colors.accent : 'text-slate-300'}`}>
-                    {formatAwardValue(value, table.isTime)}
-                  </div>
-                  <div className="text-xs text-ink-4 font-mono">{entry.GameTime || ''}</div>
-                </div>
-
-                {/* Brillo del primer puesto */}
-                {isFirst && (
-                  <div className="absolute inset-0 rounded-lg animate-pulse-subtle opacity-50 pointer-events-none">
-                    <div className={`absolute inset-0 rounded-lg border-2 ${colors.border}`} />
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* Dato extra de los globos */}
-      {table.name === 'Top Globitos' && table.entries[0]?.GperMin && (
-        <div className="px-4 pb-3 text-xs text-ink-4">
-          Top rate: {table.entries[0].GperMin} globos/min
-        </div>
-      )}
-    </div>
-  )
-}
 
 /**
  * Bloque de una categoría de premios, con ancla para el índice y el scroll suave.
@@ -214,11 +95,13 @@ export function Premios() {
 
   const tableArray = useMemo(() => Object.values(tables), [tables])
 
-  // Categorías con sus tablas
+  // Categorías con sus tablas (el orden lo define CATEGORY_DEFS)
   const categories = useMemo(() => {
     return CATEGORY_DEFS.map((def) => ({
       ...def,
-      tables: tableArray.filter((table) => def.names.includes(table.name))
+      tables: def.names
+        .map((name) => tableArray.find((table) => table.name === name))
+        .filter(Boolean)
     })).filter((cat) => cat.tables.length > 0)
   }, [tableArray])
 

@@ -245,6 +245,19 @@ export function Presentation({ onExit }) {
     setVideoStarted(true)
   }, [])
 
+  // Saltar el video: pasa directamente a la fase de texto del premio
+  const handleSkipVideo = useCallback(() => {
+    setAwardPhase('text')
+    setRevealStep(0)
+  }, [])
+
+  // El video terminó: avanzar solo a la fase de texto
+  const handleVideoEnded = useCallback(() => {
+    setVideoStarted(true)
+    setAwardPhase('text')
+    setRevealStep(0)
+  }, [])
+
   // Keyboard controls
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -267,12 +280,20 @@ export function Presentation({ onExit }) {
           e.preventDefault()
           handleRestart()
           break
+        case 's':
+        case 'S':
+          // Saltar el video rápidamente
+          e.preventDefault()
+          if (awardPhase === 'video') {
+            handleSkipVideo()
+          }
+          break
       }
     }
 
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [handleNext, handlePrev, handleRestart, onExit])
+  }, [handleNext, handlePrev, handleRestart, handleSkipVideo, awardPhase, onExit])
 
   // Validar navegación
   const canGoPrev = awardIndex > 0 || awardPhase !== 'video' || revealStep > 1
@@ -355,6 +376,8 @@ export function Presentation({ onExit }) {
                 videoSrc={getVideoSrc(currentAward)}
                 isVisible={awardPhase === 'video'}
                 onVideoStarted={handleVideoStarted}
+                onSkip={handleSkipVideo}
+                onEnded={handleVideoEnded}
               />
             )}
             
@@ -396,6 +419,10 @@ export function Presentation({ onExit }) {
         <div className="flex items-center gap-1">
           <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono">R</kbd>
           <span className="ml-1">Reiniciar</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono">S</kbd>
+          <span className="ml-1">Saltar video</span>
         </div>
         <div className="flex items-center gap-1">
           <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono">Esc</kbd>

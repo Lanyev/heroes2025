@@ -26,8 +26,7 @@ const TABLE_DEFINITIONS = {
     isTime: true,
     icon: '💀',
     color: 'gray'
-  },
-  'Partida mas Corta': {
+  },  'Partida mas Corta': {
     columns: ['GameTime', 'PlayerName', 'HeroName', 'Winner'],
     valueColumn: 'GameTime',
     valueLabel: 'Duración',
@@ -205,6 +204,16 @@ export async function loadAwardsCSV() {
             }
             
             if (hasData) {
+              // Porcentaje de la partida que el jugador estuvo muerto (dato transversal)
+              if (tableName === 'Top Time Death') {
+                const dead = parseDurationToSeconds(entry.SpentDead)
+                const total = parseDurationToSeconds(entry.GameTime)
+                if (total) {
+                  const pct = (dead / total) * 100
+                  entry.DeadPct = pct.toFixed(1)
+                  entry.deadPctLabel = `${pct.toFixed(1)}%`
+                }
+              }
               tableData.push(entry)
             }
           }
@@ -220,10 +229,90 @@ export async function loadAwardsCSV() {
       }
     }
     
+    // Añadir el premio derivado de porcentaje (Top % Tiempo Muerto)
+    const deadPctTable = buildDeadPercentageTable(tables)
+    if (deadPctTable) {
+      tables[deadPctTable.name] = deadPctTable
+    }
+
     return tables
   } catch (error) {
     console.error('Error loading awards CSV:', error)
     return {}
+  }
+}
+
+/**
+ * Convierte "HH:MM:SS" o "MM:SS" a segundos.
+ * @param {string} value
+ * @returns {number}
+ */
+function parseDurationToSeconds(value) {
+  const str = String(value || '').trim()
+  if (!str) return 0
+  const parts = str.split(':').map((p) => parseInt(p, 10) || 0)
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2]
+  if (parts.length === 2) return parts[0] * 60 + parts[1]
+  return Number(str) || 0
+}
+
+/**
+ * Construye el premio "Top % Tiempo Muerto" a partir de la tabla "Top Time Death".
+ *
+ * El porcentaje de la partida que el jugador estuvo muerto = SpentDead / GameTime.
+ * Se mantiene la duración de la partida en cada entrada para poder leer ambos datos.
+ *
+ * @param {Object} tables - Tablas ya parseadas
+ * @returns {Object|null} - Tabla del premio por porcentaje
+ */
+function buildDeadPercentageTable(tables) {
+  const source = tables['Top Time Death']
+  if (!source || !source.entries.length) return null
+
+  const candidates = []
+
+  for (const entry of source.entries) {
+    const dead = parseDurationToSeconds(entry.SpentDead)
+    const total = parseDurationToSeconds(entry.GameTime)
+    if (!total) continue
+
+    const pct = (dead / total) * 100
+
+    candidates.push({
+      PlayerName: entry.PlayerName,
+      HeroName: entry.HeroName,
+      DeadPct: pct.toFixed(1),
+      displayValue: `${pct.toFixed(1)}%`,
+      SpentDead: entry.SpentDead,
+      GameTime: entry.GameTime,
+      Winner: entry.Winner
+    })
+  }
+
+  // De mayor a menor porcentaje
+  candidates.sort((a, b) => Number(b.DeadPct) - Number(a.DeadPct))
+
+  // Una entrada por combinación (jugador, héroe)
+  const seen = new Set()
+  const entries = []
+  for (const candidate of candidates) {
+    const key = `${candidate.PlayerName}|${candidate.HeroName}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    entries.push(candidate)
+    if (entries.length >= 5) break
+  }
+
+  if (!entries.length) return null
+
+  return {
+    name: 'Top % Tiempo Muerto',
+    valueColumn: 'DeadPct',
+    valueLabel: '% de la partida muerto',
+    isTime: false,
+    icon: '⏱️',
+    color: 'gray',
+    entries
   }
 }
 

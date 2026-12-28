@@ -1,15 +1,23 @@
 import { useRef, useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 
+/** Velocidades de reproducción disponibles. */
+const SPEEDS = [1, 1.5, 2]
+
 /**
  * Componente de introducción con video para premios
  * Muestra un video fullscreen con botón Play centrado
  * El video solo se reproduce cuando el usuario presiona Play
+ *
+ * Controles rápidos:
+ * - "Saltar" salta el video y pasa directamente a la fase de texto.
+ * - Selector de velocidad (1x / 1.5x / 2x) para avanzar más rápido.
  */
-export function AwardVideoIntro({ videoSrc, isVisible, onVideoStarted }) {
+export function AwardVideoIntro({ videoSrc, isVisible, onVideoStarted, onSkip, onEnded }) {
   const videoRef = useRef(null)
   const [playButtonVisible, setPlayButtonVisible] = useState(true)
   const [isPlaying, setIsPlaying] = useState(false)
+  const [speed, setSpeed] = useState(1)
 
   // Resetear cuando cambia el video o se oculta
   useEffect(() => {
@@ -19,6 +27,7 @@ export function AwardVideoIntro({ videoSrc, isVisible, onVideoStarted }) {
       videoRef.current.muted = true
       setPlayButtonVisible(true)
       setIsPlaying(false)
+      setSpeed(1)
     }
   }, [isVisible])
 
@@ -28,8 +37,10 @@ export function AwardVideoIntro({ videoSrc, isVisible, onVideoStarted }) {
       videoRef.current.pause()
       videoRef.current.currentTime = 0
       videoRef.current.muted = true
+      videoRef.current.playbackRate = 1
       setPlayButtonVisible(true)
       setIsPlaying(false)
+      setSpeed(1)
     }
   }, [videoSrc])
 
@@ -60,11 +71,12 @@ export function AwardVideoIntro({ videoSrc, isVisible, onVideoStarted }) {
 
     // Resetear video al inicio
     videoRef.current.currentTime = 0
-    
+
     // Habilitar audio
     videoRef.current.muted = false
     videoRef.current.volume = 0.7
-    
+    videoRef.current.playbackRate = speed
+
     // Reproducir
     videoRef.current.play()
       .then(() => {
@@ -80,6 +92,26 @@ export function AwardVideoIntro({ videoSrc, isVisible, onVideoStarted }) {
       })
   }
 
+  /** Salta el video: lo lleva al final y avisa al padre para pasar de fase. */
+  const handleSkip = () => {
+    const video = videoRef.current
+    if (video) {
+      try {
+        if (Number.isFinite(video.duration)) video.currentTime = video.duration
+      } catch (error) {
+        console.warn('No se pudo saltar el video:', error)
+      }
+    }
+    if (onSkip) onSkip()
+  }
+
+  /** Cambia la velocidad de reproducción (1x -> 1.5x -> 2x -> 1x). */
+  const cycleSpeed = () => {
+    const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]
+    setSpeed(next)
+    if (videoRef.current) videoRef.current.playbackRate = next
+  }
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -92,7 +124,7 @@ export function AwardVideoIntro({ videoSrc, isVisible, onVideoStarted }) {
     >
       {/* Video container - fondo negro fullscreen */}
       <div className="absolute inset-0 bg-black" />
-      
+
       {/* Video container - limitado a 900px máximo y centrado */}
       <div className="absolute inset-0 flex items-center justify-center">
         <div className="relative w-full h-full max-w-[900px] max-h-[900px] flex items-center justify-center">
@@ -103,6 +135,10 @@ export function AwardVideoIntro({ videoSrc, isVisible, onVideoStarted }) {
             preload="none"
             muted={true}
             controls={false}
+            onEnded={() => {
+              setIsPlaying(false)
+              if (onEnded) onEnded()
+            }}
             className={`w-full h-full object-contain transition-opacity duration-500 ${
               isPlaying ? 'opacity-100' : 'opacity-0'
             }`}
@@ -121,6 +157,35 @@ export function AwardVideoIntro({ videoSrc, isVisible, onVideoStarted }) {
           />
         )}
       </AnimatePresence>
+
+      {/* Controles rápidos: saltar y velocidad */}
+      {isVisible && (
+        <div className="absolute top-5 right-5 z-20 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={cycleSpeed}
+            title={`Velocidad ${speed}x (clic para cambiar)`}
+            aria-label={`Cambiar velocidad de reproducción, ahora ${speed}x`}
+            className="px-3 py-1.5 rounded-lg bg-slate-800/70 backdrop-blur-sm border border-slate-700/60 text-slate-300 hover:text-white hover:bg-slate-700/60 text-xs font-mono transition-colors"
+          >
+            {speed}x
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSkip}
+            title="Saltar video (S)"
+            aria-label="Saltar video"
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800/70 backdrop-blur-sm border border-slate-700/60 text-slate-300 hover:text-white hover:bg-slate-700/60 text-xs font-medium transition-colors"
+          >
+            {/* Icono de avance rápido */}
+            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z" />
+            </svg>
+            Saltar
+          </button>
+        </div>
+      )}
 
       {/* Botón Play centrado */}
       <AnimatePresence>
@@ -162,7 +227,7 @@ export function AwardVideoIntro({ videoSrc, isVisible, onVideoStarted }) {
                   ml-1 md:ml-2
                 "
               />
-              
+
               {/* Texto opcional */}
               <span className="absolute -bottom-12 text-white/80 text-sm md:text-base font-medium whitespace-nowrap">
                 Play intro

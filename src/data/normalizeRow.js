@@ -322,6 +322,7 @@ export function normalizeRow(row) {
     
     // Damage stats
     heroDamage: safeNumber(row.HeroDamage),
+    minionDamage: safeNumber(row.MinionDamage),
     siegeDamage: safeNumber(row.TotalSiegeDamage),
     damageTaken: safeNumber(row.DamageTaken),
     healingShielding: safeNumber(row.HealingShielding),

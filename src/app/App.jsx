@@ -127,7 +127,7 @@ function App() {
           <footer className="border-t border-line bg-bg-2/40 py-5">
             <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-8">
               <div className="text-center space-y-1.5">
-                <p className="text-sm font-semibold text-ink-2">Alan Awards Dashboard 2023-2025</p>
+                <p className="text-sm font-semibold text-ink-2">Alan Awards Dashboard 2023-2026</p>
                 <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[13px] text-ink-3">
                   <span>{formatNumber(meta?.totalRows || 0)} filas de partida</span>
                   {meta?.players?.length > 0 && <span>· {formatNumber(meta.players.length)} jugadores</span>}

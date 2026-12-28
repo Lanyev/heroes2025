@@ -18,6 +18,7 @@ const KNOWN_AWARDS = [
   'Top Kills',
   'Top Hero Damage', 
   'Top Time Death',
+  'Top % Tiempo Muerto',
   'Partida mas Corta',
   'Top Assists',
   'Top Siege Damage',
@@ -42,6 +43,7 @@ const AWARD_METADATA = {
   'Top Kills': { icon: '⚔️', color: 'red', description: 'Los jugadores con más eliminaciones en una partida' },
   'Top Hero Damage': { icon: '💥', color: 'orange', description: 'Máximo daño a héroes enemigos registrado' },
   'Top Time Death': { icon: '💀', color: 'gray', description: 'Tiempo total pasado muerto en una partida' },
+  'Top % Tiempo Muerto': { icon: '⏱️', color: 'gray', description: 'Porcentaje de la partida que el jugador estuvo muerto' },
   'Partida mas Corta': { icon: '⚡', color: 'yellow', description: 'Las victorias más rápidas del torneo' },
   'Top Assists': { icon: '🤝', color: 'blue', description: 'Jugadores con más asistencias en combate' },
   'Top Siege Damage': { icon: '🏰', color: 'brown', description: 'Máximo daño a estructuras enemigas' },
@@ -187,6 +189,12 @@ export function parseAwardsCSV(csvText) {
     }
   }
   
+  // Premio derivado: porcentaje de la partida que el jugador estuvo muerto
+  const deadPctAward = buildDeadPercentageAward(awardsFound.get('Top Time Death'))
+  if (deadPctAward) {
+    awardsFound.set('Top % Tiempo Muerto', deadPctAward)
+  }
+
   // Convertir Map a Array manteniendo un orden consistente
   const orderedAwards = []
   for (const title of KNOWN_AWARDS) {
@@ -196,6 +204,76 @@ export function parseAwardsCSV(csvText) {
   }
   
   return orderedAwards
+}
+
+/**
+ * Convierte "HH:MM:SS" o "MM:SS" a segundos.
+ * @param {string} value
+ * @returns {number}
+ */
+function parseDurationToSeconds(value) {
+  const str = String(value || '').trim()
+  if (!str) return 0
+  const parts = str.split(':').map((p) => parseInt(p, 10) || 0)
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2]
+  if (parts.length === 2) return parts[0] * 60 + parts[1]
+  return Number(str) || 0
+}
+
+/**
+ * Construye el premio "Top % Tiempo Muerto" a partir del premio "Top Time Death".
+ * % de la partida muerto = tiempo muerto / duración de la partida.
+ *
+ * @param {Object} timeDeathAward - Premio "Top Time Death" ya parseado
+ * @returns {Object|null} - Premio por porcentaje
+ */
+function buildDeadPercentageAward(timeDeathAward) {
+  if (!timeDeathAward || !timeDeathAward.rows.length) return null
+
+  const rows = []
+
+  for (const row of timeDeathAward.rows) {
+    const dead = parseDurationToSeconds(row.SpentDead)
+    const total = parseDurationToSeconds(row.GameTime)
+    if (!total) continue
+
+    const pct = (dead / total) * 100
+
+    rows.push({
+      PlayerName: row.PlayerName,
+      HeroName: row.HeroName,
+      DeadPct: `${pct.toFixed(1)}%`,
+      SpentDead: row.SpentDead,
+      GameTime: row.GameTime,
+      Winner: row.Winner
+    })
+  }
+
+  rows.sort((a, b) => parseFloat(b.DeadPct) - parseFloat(a.DeadPct))
+
+  // Una entrada por combinación (jugador, héroe)
+  const seen = new Set()
+  const entries = []
+  for (const row of rows) {
+    const key = `${row.PlayerName}|${row.HeroName}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    entries.push(row)
+    if (entries.length >= 5) break
+  }
+
+  if (!entries.length) return null
+
+  return {
+    id: generateSlug('Top % Tiempo Muerto'),
+    title: 'Top % Tiempo Muerto',
+    headers: ['PlayerName', 'HeroName', 'DeadPct', 'SpentDead', 'GameTime', 'Winner'],
+    rows: entries,
+    metricKey: 'DeadPct',
+    icon: AWARD_METADATA['Top % Tiempo Muerto'].icon,
+    color: AWARD_METADATA['Top % Tiempo Muerto'].color,
+    description: AWARD_METADATA['Top % Tiempo Muerto'].description
+  }
 }
 
 import { getPublicPath } from '../utils/paths'
@@ -223,6 +301,11 @@ export async function loadAwardsForPresentation() {
  */
 export function formatMetricValue(value, metricKey) {
   if (!value) return '-'
+
+  // Porcentajes (ej. "58.2%") se muestran tal cual
+  if (typeof value === 'string' && value.includes('%')) {
+    return value
+  }
   
   // Si parece ser un tiempo (HH:MM:SS o MM:SS)
   if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(value)) {
@@ -249,6 +332,7 @@ export function getMetricDisplayName(metricKey) {
     'HeroKills': 'Eliminaciones',
     'HeroDamage': 'Daño a Héroes',
     'SpentDead': 'Tiempo Muerto',
+    'DeadPct': '% Tiempo Muerto',
     'Assists': 'Asistencias',
     'Deaths': 'Muertes',
     'TotalSiegeDamage': 'Daño Siege',
