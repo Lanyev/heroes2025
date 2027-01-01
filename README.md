@@ -1,8 +1,8 @@
-# Geekos HotS Dashboard 2024-2025
+# Geekos HotS Dashboard
 
 **Versión:** 1.0.0
 
-Dashboard interactivo para visualizar y analizar estadísticas de Heroes of the Storm de la comunidad Geekos.
+Dashboard interactivo para visualizar y analizar estadísticas multi-temporada (**2022–2026**) de *Heroes of the Storm* de la comunidad Geekos.
 
 ## 🚀 Instalación
 
@@ -33,9 +33,9 @@ El proyecto está configurado para desplegarse automáticamente en GitHub Pages 
 
 2. **Verifica el nombre del repositorio:**
    - Abre `vite.config.js`
-   - Busca la línea con `const defaultRepoName = 'heroes2'`
+   - Busca la línea con `const defaultRepoName = 'heroes2025'`
    - **Cámbialo** si tu repositorio tiene otro nombre
-   - Si tu repositorio es de tipo usuario/organización (ej: `username.github.io`), cambia el base a `'/'` en lugar de `'/${defaultRepoName}/'`
+   - Si tu repositorio es de tipo usuario/organización (ej: `username.github.io`), cambia el `base` a `'/'` en lugar de `'/${defaultRepoName}/'`
 
 3. **Haz push a la rama principal:**
    ```bash
@@ -57,9 +57,8 @@ El proyecto está configurado para desplegarse automáticamente en GitHub Pages 
 - Verifica que el workflow se haya completado exitosamente en la pestaña `Actions`
 
 **Rutas no funcionan:**
-- Si ves un 404 al navegar, verifica que el `base` path en `vite.config.js` sea correcto
-- Para repositorios de usuario/organización (`username.github.io`), usa `base: '/'`
-- Para otros repositorios, usa `base: '/nombre-del-repo/'`
+- La navegación usa hash (`#/overview`, `#/heroes`, etc.) para funcionar correctamente en GitHub Pages y permitir URLs compartibles
+- Si ves un 404 al cargar recursos, verifica que el `base` path en `vite.config.js` sea correcto (`'/'` para `username.github.io` o `'/nombre-del-repo/'` para otros repositorios)
 
 **Imágenes no cargan:**
 - Asegúrate de que el archivo `.nojekyll` esté presente en la carpeta `public/` (ya está incluido)
@@ -73,34 +72,37 @@ Si prefieres desplegar manualmente:
    ```bash
    npm run build
    ```
+2. Configura GitHub Pages para usar la carpeta `dist` en `Settings` > `Pages`.
+3. Asegúrate de actualizar el `base` path en `vite.config.js` antes de hacer build.
 
-2. Configura GitHub Pages para usar la carpeta `dist`:
-   - Ve a `Settings` > `Pages`
-   - En `Source`, selecciona la rama `main` o `master` y la carpeta `/dist`
-   - Guarda los cambios
+## 📁 Ubicación del CSV y recursos en `public/`
 
-3. **Importante:** Asegúrate de actualizar el `base` path en `vite.config.js` antes de hacer build.
-
-## 📁 Ubicación del CSV
-
-**IMPORTANTE:** El archivo CSV debe estar en la carpeta `/public` para que la aplicación pueda cargarlo.
+**IMPORTANTE:** El archivo CSV debe estar en la carpeta `public/` para que la aplicación pueda cargarlo.
 
 ```
 proyecto/
 ├── public/
-│   └── structured_data.csv  ← El CSV debe estar aquí
+│   ├── structured_data.csv       ← CSV principal generado desde los replays
+│   ├── players-card-images-index.json
+│   ├── talents-index.json
+│   ├── talent-dict-optimized.json
+│   ├── talent-image-dict.json
+│   ├── hero-images/              ← Retratos/avatares de héroes
+│   ├── players-images/           ← Imágenes de jugadores/cartas
+│   ├── talents/                  ← Iconos de talentos
+│   ├── highlight-images/         ← Imágenes para highlights
+│   ├── emotes/                   ← Iconos y emotes de premios/stats
+│   ├── resources/                ← CSVs auxiliares (ej. tablas_awards.csv)
+│   └── video/                    ← Clips opcionales para la presentación
 ├── src/
 └── ...
 ```
 
-Si el CSV está en la raíz del proyecto, cópialo a `/public`:
+Para actualizar el CSV desde el analizador de replays (`D:\Proyectos\heroes`):
 
-```bash
+```powershell
 # Windows (PowerShell)
-Copy-Item .\structured_data.csv .\public\
-
-# Linux/Mac
-cp ./structured_data.csv ./public/
+Copy-Item D:\Proyectos\heroes\structured_data.csv .\public\structured_data.csv -Force
 ```
 
 ## 📊 Formato del CSV
@@ -109,7 +111,7 @@ El CSV debe contener las siguientes columnas (al menos):
 
 | Columna | Descripción | Ejemplo |
 |---------|-------------|---------|
-| Year | Año de la partida | 2024 |
+| Year | Año de la partida | 2026 |
 | FileName | Nombre del archivo replay (incluye fecha) | 2023-12-01 23.18.12 Silver City.StormReplay |
 | PlayerName | Nombre del jugador | WatchdogMan |
 | HeroName | Nombre del héroe | Zul'jin |
@@ -130,45 +132,32 @@ El CSV debe contener las siguientes columnas (al menos):
 | OnFire | Tiempo "on fire" | 00:13:51 |
 | Award | Premio obtenido | mvp |
 
-### Normalización automática
+### Normalización y carga
 
-La aplicación maneja automáticamente:
-
-- **Winner:** Acepta `Yes/No`, `true/false`, `TRUE/FALSE`, `Win/Loss`, `1/0`, `Sí/No`
-- **GameTime/SpentDead/OnFire:** Acepta `mm:ss`, `hh:mm:ss`, o segundos como número
-- **Números:** Valores vacíos o `NaN` se convierten a 0
-- **Fechas:** Se extraen del campo FileName (formato: "YYYY-MM-DD HH.MM.SS MapName.StormReplay") o del formato antiguo Year + Name
-- **Roles:** Se asignan automáticamente basándose en el nombre del héroe
+- **Caché y progreso:** `loadCsv.js` y `useDataset.js` muestran el progreso de carga y gestionan caché para acelerar recargas.
+- **Alias de jugadores:** `loadPlayersList.js` y `normalizeRow.js` unifican alias conocidos de la comunidad.
+- **Winner:** Acepta `Yes/No`, `true/false`, `TRUE/FALSE`, `Win/Loss`, `1/0`, `Sí/No`.
+- **GameTime / SpentDead / OnFire:** Acepta `mm:ss`, `hh:mm:ss` o segundos como número.
+- **Números:** Valores vacíos o `NaN` se convierten a `0`.
+- **Fechas:** Se extraen de `FileName` (`YYYY-MM-DD HH.MM.SS MapName.StormReplay`) o del formato antiguo `Year + Name`.
+- **Roles:** Se asignan automáticamente basándose en el nombre del héroe.
 
 ## 🎮 Funcionalidades
 
-### Filtros Globales
-- Rango de fechas
-- Mapa específico
-- Rol del héroe
-- Jugador específico
-- Resultado (Victorias/Derrotas)
-- Búsqueda por texto (héroe o jugador)
+### Navegación y filtros globales
+- Enrutado por hash (`#/overview`, `#/heroes`, `#/stats`, `#/players`, `#/comparison`, `#/geekos`, `#/premios`, `#/premios-anuales`) compatible con recarga, botón *Atrás* y enlaces compartibles.
+- Filtros por año/rango de fechas, mapa, rol, jugador, resultado (Victorias/Derrotas) y búsqueda por texto.
 
-### Secciones
+### Secciones del dashboard
 
-1. **Overview:** KPIs generales, partidas en el tiempo, distribución por rol
-2. **Héroes:** Página avanzada de exploración con:
-   - Tabla completa sorteable con todas las métricas
-   - Selector de métrica para gráficos (picks, winrate, KDA, DPM, etc.)
-   - Filtro por mínimo de partidas y búsqueda
-   - Wilson Score para ranking de winrate más confiable
-   - Panel de detalles por héroe (click en fila): tendencias, mapas, jugadores
-   - Exportación a CSV (tabla) y PNG (gráficos)
-3. **Jugadores:** Top jugadores, estadísticas de KDA
-4. **Mapas:** Estadísticas por mapa, winrate
-5. **Fun Facts:** Premios especiales de la comunidad:
-   - 🔥 Most On Fire
-   - 💀 Most Time Dead
-   - 💣 Kamikaze Award
-   - 🎯 Clutch Hero
-   - 💥 Most Violent Match
-   - ☠️ Cursed Map
+1. **Resumen (`#/overview`):** KPIs generales, totales y tendencias de la comunidad.
+2. **Héroes (`#/heroes`):** Rendimiento por héroe, highlights y detalles con estadísticas de talentos.
+3. **Estadísticas (`#/stats`):** Tabla avanzada sorteable de métricas de héroes, selector de métrica, filtro por mínimo de partidas, **Wilson Score**, panel de detalles (`HeroDetailsDrawer`) y exportación a CSV/PNG.
+4. **Jugadores (`#/players`):** Ranking de la comunidad, estadísticas de KDA, highlights y modal de detalle por jugador.
+5. **Comparar (`#/comparison`):** Comparación de un jugador a través de múltiples años/temporadas.
+6. **Geekos TCG (`#/geekos`):** Colección interactiva de cartas estilo TCG de los jugadores de la comunidad.
+7. **Premios (`#/premios`):** Premios de la temporada (Hall of Fame) y modo de presentación cinematográfica fullscreen.
+8. **Premios/Año (`#/premios-anuales`):** Premios agrupados por temporada y comparación entre años.
 
 ## 🖼️ Imágenes de Héroes
 
@@ -176,11 +165,10 @@ La aplicación muestra avatares de héroes en la tabla, gráficos (tooltips) y p
 
 ### Agregar imágenes manualmente
 
-1. Coloca las imágenes en `/public/hero-images/`
+1. Coloca las imágenes en `public/hero-images/`
 2. Usa el formato de nombre "slug": minúsculas, sin acentos, guiones en lugar de espacios
 3. Formatos soportados: `.webp`, `.png`, `.jpg` (en ese orden de prioridad)
 
-**Ejemplos de nombres:**
 | Héroe | Archivo |
 |-------|---------|
 | Alexstrasza | `alexstrasza.png` |
@@ -192,138 +180,108 @@ La aplicación muestra avatares de héroes en la tabla, gráficos (tooltips) y p
 
 ### Descarga automática (opcional)
 
-Existe un script que puede descargar imágenes desde URLs que tú proporciones:
-
 1. Edita `hero-images.manifest.json` y añade URLs a cada héroe:
    ```json
    { "name": "Alexstrasza", "slug": "alexstrasza", "url": "https://ejemplo.com/alexstrasza.png" }
    ```
-
-2. Ejecuta el script:
+2. Ejecuta:
    ```bash
    npm run download:hero-images
-   
+
    # Opciones:
    npm run download:hero-images -- --force    # Re-descarga existentes
    npm run download:hero-images -- --dry-run  # Solo muestra qué haría
    ```
 
-**Nota:** El manifest viene con URLs vacías. Debes añadir las URLs de fuentes oficiales o fan sites que uses.
-
-### Estructura de carpetas
-
-```
-public/
-└── hero-images/
-    ├── .gitkeep
-    ├── alexstrasza.webp
-    ├── li-ming.png
-    └── ...
-```
-
 ## 🛠️ Tecnologías y Herramientas
 
-### Frameworks y Librerías Principales
-
-- **React** v18.3.1 - Biblioteca de UI
-- **Vite** v6.3.5 - Build tool y bundler
-- **TailwindCSS** v4.1.10 - Framework de estilos CSS
-- **Framer Motion** v12.24.7 - Librería de animaciones
-
-### Librerías de Utilidad
-
-- **PapaParse** v5.5.3 - Parsing de archivos CSV
-- **Recharts** v2.15.3 - Librería de gráficos y visualización de datos
-- **html-to-image** v1.11.13 - Exportación de gráficos a PNG
-- **clsx** v2.1.1 - Utilidades para manejo de clases CSS
-
-### Herramientas de Desarrollo
-
-- **@vitejs/plugin-react** v4.5.2 - Plugin de Vite para React
-- **@tailwindcss/vite** v4.1.10 - Plugin de Vite para TailwindCSS
+- **React** v18.3.1 — Biblioteca de UI
+- **Vite** v6.3.5 — Build tool y bundler
+- **TailwindCSS** v4.1.10 — Framework de estilos CSS
+- **Framer Motion** v12.24.7 — Animaciones
+- **PapaParse** v5.5.3 — Parsing de archivos CSV
+- **Recharts** v2.15.3 — Gráficos y visualización de datos
+- **html-to-image** v1.11.13 — Exportación de gráficos a PNG
+- **clsx** v2.1.1 — Utilidades de clases CSS
+- **@vitejs/plugin-react** v4.5.2 y **@tailwindcss/vite** v4.1.10
 
 ## 📈 Wilson Score
 
-La página de Héroes utiliza **Wilson Score Lower Bound** para ranking de winrate. Esto proporciona un ranking más justo que penaliza a héroes con muy pocas partidas, evitando que un héroe con 2/2 victorias (100%) aparezca por encima de uno con 80/100 (80%).
+La tabla de estadísticas de héroes utiliza **Wilson Score Lower Bound** para ranking de winrate. Esto penaliza a héroes con muy pocas partidas, evitando que un `2/2` (100%) aparezca por encima de un `80/100` (80%).
 
-Los héroes con menos de 20 partidas se marcan con "?" indicando datos limitados.
-
-## 📝 Reemplazar CSV
-
-Para actualizar los datos:
-
-1. Exporta tu nuevo CSV con el mismo formato
-2. Reemplaza el archivo en `/public/structured_data.csv`
-3. Recarga la aplicación
+Los héroes con menos de 20 partidas se marcan con `?` indicando datos limitados.
 
 ## 🏅 Premios (Hall of Fame) y presentación
 
-- El tablero de premios lee `tablas_awards.csv` desde `public/resources/`. Deja el archivo final allí (hay un ejemplo en `resources/tablas_awards.csv`).
-- El CSV contiene varias tablas lado a lado. Cada tabla empieza con el nombre del premio (por ejemplo `Top Kills`, `Top Hero Damage`, `Partida mas Corta`, etc.), la fila siguiente son los headers y debajo las filas de datos. Las tablas se separan dejando una columna vacía.
-- Los nombres de premio reconocidos están definidos en `src/data/loadAwardsCSV.js`. Si el nombre no coincide, la tabla no se muestra.
+- El tablero de premios lee `tablas_awards.csv` desde `public/resources/` y calcula premios por año en `src/data/awardsByYear.js`.
+- El CSV contiene varias tablas lado a lado: cada tabla inicia con el nombre del premio (por ejemplo `Top Kills`, `Top Hero Damage`, `Partida mas Corta`), luego sus headers y filas de datos, separadas por una columna vacía.
+- Los nombres de premio reconocidos están definidos en `src/data/loadAwardsCSV.js`.
 
 ### Modo presentación cinematográfica
 
-- En la página `Premios`, haz clic en el título “HALL OF FAME” para abrir la presentación fullscreen. Ideal para ceremonia/stream.
-- Controles: `→` o `espacio` avanza, `←` retrocede, `R` reinicia, `Esc` cierra. Si un premio tiene video, primero se muestra el clip y luego el podio animado.
-- Videos opcionales: colócalos en `public/video/` con estos nombres para que se vinculen automáticamente:
+- En `Premios`, haz clic en el título **“HALL OF FAME”** para abrir la presentación fullscreen (ideal para ceremonia/stream).
+- Controles: `→` o `espacio` avanza, `←` retrocede, `R` reinicia, `Esc` cierra. Incluye **skip rápido de videos**.
+- Videos opcionales en `public/video/`:
   - `top_kills.mp4`, `top_damage.mp4`, `top_deaths.mp4`, `top_siege.mp4`, `top_assists.mp4`
   - `top_time_death.mp4`, `short_match.mp4`, `longest_match.mp4`, `top_tank.mp4`, `top_mercenaries.mp4`
   - `top_kills_whealer.mp4`, `top_damage_whealer.mp4`, `less_tank.mp4`, `top_globes.mp4`, `top_onfire.mp4`, `top_healing.mp4`
-- Si falta el video para un premio, se mostrará sólo la intro/podio en modo texto sin romper la presentación.
+  - `top_exp.mp4`, `top_minion.mp4`, `top_selfhealing.mp4`
+- Si falta un video, se muestra la intro/podio en modo texto sin romper la presentación.
 
-## 🔧 Desarrollo
-
-Estructura del proyecto:
+## 🔧 Estructura del proyecto
 
 ```
 src/
+├── main.jsx
 ├── app/
-│   ├── App.jsx              # Componente principal
-│   ├── routes.jsx           # Configuración de tabs/rutas
+│   ├── App.jsx
+│   ├── routes.jsx
 │   └── layout/
-│       ├── Header.jsx       # Cabecera
-│       ├── FilterBar.jsx    # Barra de filtros
-│       └── SectionShell.jsx # Wrapper de secciones
-├── data/
-│   ├── useDataset.js        # Hook principal de datos
-│   ├── loadCsv.js           # Carga del CSV
-│   ├── normalizeRow.js      # Normalización de una fila
-│   ├── normalize.js         # Normalización de todo el dataset
-│   ├── filters.js           # Lógica de filtros
-│   ├── metrics.js           # Cálculos y agregaciones generales
-│   ├── heroMetrics.js       # Métricas avanzadas de héroes
-│   └── exportHelpers.js     # Helpers para exportación CSV/PNG
+│       ├── FilterBar.jsx
+│       ├── Header.jsx
+│       └── SectionShell.jsx
 ├── components/
-   │   ├── KpiCard.jsx          # Tarjeta de KPI
-   │   ├── ChartCard.jsx        # Tarjeta para gráficos
-   │   ├── Select.jsx           # Select personalizado
-   │   ├── SearchInput.jsx      # Input de búsqueda
-   │   ├── Badge.jsx            # Badge/etiqueta
-   │   ├── EmptyState.jsx       # Estado vacío
-   │   ├── LoadingState.jsx     # Estado de carga/error
-   │   ├── SortableTable.jsx    # Tabla sorteable genérica
-   │   ├── HeroMetricPicker.jsx # Selector de métricas para héroes
-   │   ├── HeroDetailsDrawer.jsx # Panel de detalles de héroe
-   │   ├── HeroAvatar.jsx       # Avatar de héroe con fallback
-   │   ├── HeroChartTooltip.jsx # Tooltip mejorado para gráficos
-   │   ├── ChartExportButton.jsx # Botones de exportación
-   │   └── TruncatedText.jsx    # Texto truncado con tooltip
+│   ├── AwardCard.jsx, Badge.jsx, BannerLoader.jsx, ChartCard.jsx
+│   ├── ChartExportButton.jsx, Dialog.jsx, Emote.jsx, EmptyState.jsx
+│   ├── HeroAvatar.jsx, HeroChartTooltip.jsx, HeroDetailsDrawer.jsx
+│   ├── HeroFunnyBlocks.jsx, HeroMetricPicker.jsx, HeroModal.jsx
+│   ├── Icon.jsx, KpiCard.jsx, LoadingState.jsx, PlayerAvatar.jsx
+│   ├── PlayerModal.jsx, SearchInput.jsx, SectionHeader.jsx, Select.jsx
+│   ├── SortableTable.jsx, Stat.jsx, TruncatedText.jsx, YearSelector.jsx
+│   ├── geekos/
+│   │   ├── GeekoCardModal.jsx
+│   │   └── GeekoTCGCard.jsx
+│   └── presentation/
+│       ├── AwardIntroSlide.jsx
+│       ├── AwardPodiumSlide.jsx
+│       ├── AwardVideoIntro.tsx
+│       ├── GroupedMatchPodiumSlide.jsx
+│       ├── PresentationControls.jsx
+│       ├── ProgressBar.jsx
+│       └── index.js
+├── data/
+│   ├── awardsByYear.js, exportHelpers.js, filters.js
+│   ├── heroHighlights.js, heroHighlightsJokes.js, heroMetrics.js, heroTalentStats.js
+│   ├── loadAwardsCSV.js, loadAwardsForPresentation.js, loadCsv.js, loadPlayersList.js
+│   ├── metrics.js, normalize.js, normalizeRow.js
+│   ├── playerHighlights.js, playerHighlightsJokes.js
+│   └── useDataset.js, yearComparison.js
 ├── pages/
-│   ├── Overview.jsx         # Página de resumen
-│   ├── Heroes.jsx           # Página de héroes
-│   ├── Players.jsx          # Página de jugadores
-│   ├── Maps.jsx             # Página de mapas
-│   └── FunFacts.jsx         # Página de fun facts
-├── utils/
-   │   ├── format.js            # Funciones de formateo
-   │   ├── date.js              # Utilidades de fecha
-   │   ├── stats.js             # Utilidades estadísticas (Wilson Score)
-   │   ├── slug.js              # Generador de slugs para héroes
-   │   └── heroImage.js         # Resolver de imágenes de héroes
+│   ├── Overview.jsx
+│   ├── Heroes.jsx
+│   ├── Stats.jsx
+│   ├── Players.jsx
+│   ├── YearComparison.jsx
+│   ├── Geekos.jsx
+│   ├── Premios.jsx
+│   ├── PremiosAnuales.jsx
+│   └── Presentation.jsx
 ├── styles/
-│   └── index.css            # Estilos globales + Tailwind
-└── main.jsx                 # Entry point
+│   ├── index.css
+│   └── tcg-cards.css
+└── utils/
+    ├── date.js, format.js, geekoCards.js, heroImage.js
+    └── paths.js, slug.js, stats.js, talentImages.js
 ```
 
 ## 🎨 Créditos de Iconos
